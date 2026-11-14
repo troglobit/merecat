@@ -372,6 +372,12 @@ static int status(struct http_conn *hc, int rc)
 		return 0;
 
 	rc = SSL_get_error(hc->ssl, rc);
+
+	/* The error queue is per thread, not per connection.  What this
+	 * failure left there would make SSL_get_error() report the next
+	 * connection's harmless EAGAIN as a fatal error. */
+	ERR_clear_error();
+
 	switch (rc) {
 	case SSL_ERROR_SSL:	          /* rc = 1 */
 		// log ERR_get_error()?
@@ -421,7 +427,6 @@ int httpd_ssl_accept(struct http_conn *hc)
 		if (hc->errmsg)
 			syslog(LOG_INFO, "%.80s: failed HTTPS connection: %s.",
 			       httpd_client(hc), hc->errmsg);
-		ERR_clear_error();
 		httpd_ssl_close(hc);
 
 		return -1;
@@ -478,8 +483,10 @@ void httpd_ssl_close(struct http_conn *hc)
 	if (!hc->ssl)
 		return;
 
-	if (SSL_is_init_finished(hc->ssl))
+	if (SSL_is_init_finished(hc->ssl)) {
 		SSL_shutdown(hc->ssl);
+		ERR_clear_error();	/* peer may be gone already, see status() */
+	}
 	SSL_free(hc->ssl);
 	hc->ssl = NULL;
 }
