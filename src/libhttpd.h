@@ -273,6 +273,7 @@ struct http_conn {
 #define METHOD_CONNECT 6
 #define METHOD_OPTIONS 7
 #define METHOD_TRACE   8
+#define METHOD_PATCH   9
 
 /* States for checked_state. */
 #define CHST_FIRSTWORD 0

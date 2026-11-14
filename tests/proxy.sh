@@ -25,6 +25,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    do_PATCH = do_POST
+
     def do_GET(self):
         if self.path.startswith("/redir/"):
             # Return a redirect whose Location uses the backend's own address.
@@ -57,47 +59,47 @@ BACKEND=$!
 trap "kill $BACKEND 2>/dev/null; true" EXIT
 sleep 1
 
-# Pass 1/19: request is forwarded and response comes from the backend
-echo "Pass 1/19"
+# Pass 1/20: request is forwarded and response comes from the backend
+echo "Pass 1/20"
 curl -s http://localhost:8086/proxy/hello | grep '"path".*"/proxy/hello"'
 
-# Pass 2/19: X-Forwarded-For and X-Real-IP headers are injected.
+# Pass 2/20: X-Forwarded-For and X-Real-IP headers are injected.
 # Use 127.0.0.1 explicitly to guarantee an IPv4 loopback address.
-echo "Pass 2/19"
+echo "Pass 2/20"
 curl -s http://127.0.0.1:8086/proxy/test | grep '"x-forwarded-for".*"127.0.0.1"'
 curl -s http://127.0.0.1:8086/proxy/test | grep '"x-real-ip".*"127.0.0.1"'
 
-# Pass 3/19: path prefix stripped when backend URL carries a path component
+# Pass 3/20: path prefix stripped when backend URL carries a path component
 #   GET /v2proxy/hello -> GET /v2/hello forwarded to backend
-echo "Pass 3/19"
+echo "Pass 3/20"
 curl -s http://localhost:8086/v2proxy/hello | grep '"path".*"/v2/hello"'
 
-# Pass 4/19: path prefix stripped when backend URL has a trailing slash only
+# Pass 4/20: path prefix stripped when backend URL has a trailing slash only
 #   GET /strip/hello -> GET /hello forwarded to backend
-echo "Pass 4/19"
+echo "Pass 4/20"
 curl -s http://localhost:8086/strip/hello | grep '"path".*"/hello"'
 
-# Pass 5/19: proxy-redirect rewrites Location: header in backend response
+# Pass 5/20: proxy-redirect rewrites Location: header in backend response
 #   Backend returns: Location: http://localhost:9090/redir/foo/target
 #   Merecat rewrites:          Location: http://localhost:8086/redir/foo/target
-echo "Pass 5/19"
+echo "Pass 5/20"
 loc=$(curl -s -o /dev/null -D - http://localhost:8086/redir/foo | grep -i '^Location:')
 echo "$loc" | grep "http://localhost:8086/redir/foo/target"
 
-# Pass 6/19: query string is forwarded exactly once
+# Pass 6/20: query string is forwarded exactly once
 #   GET /proxy/search?q=foo&n=2 -> same path and query on the backend
-echo "Pass 6/19"
+echo "Pass 6/20"
 curl -s 'http://localhost:8086/proxy/search?q=foo&n=2' | grep '"path".*"/proxy/search?q=foo&n=2"'
 
-# Pass 7/19: query string survives path prefix stripping
+# Pass 7/20: query string survives path prefix stripping
 #   GET /v2proxy/search?q=bar -> GET /v2/search?q=bar on the backend
-echo "Pass 7/19"
+echo "Pass 7/20"
 curl -s 'http://localhost:8086/v2proxy/search?q=bar' | grep '"path".*"/v2/search?q=bar"'
 
-# Pass 8/19: POST body larger than one read() arrives complete at the backend
+# Pass 8/20: POST body larger than one read() arrives complete at the backend
 #   1 MiB body cannot fit in the socket buffers with the headers, so this
 #   exercises the request body buffering (CNST_PROXY_BODY) path.
-echo "Pass 8/19"
+echo "Pass 8/20"
 body=$(mktemp)
 head -c 1048576 /dev/urandom > "$body"
 sha=$(sha256sum "$body" | cut -d' ' -f1)
@@ -106,14 +108,14 @@ rm -f "$body"
 echo "$resp" | grep '"len": 1048576'
 echo "$resp" | grep "\"sha\": \"$sha\""
 
-# Pass 9/19: POST body over the 8 MiB cap is rejected with 413 up front
-echo "Pass 9/19"
+# Pass 9/20: POST body over the 8 MiB cap is rejected with 413 up front
+echo "Pass 9/20"
 code=$(head -c 9437184 /dev/zero | curl -s -o /dev/null -w '%{http_code}' \
 	--data-binary @- http://localhost:8086/proxy/upload)
 test "$code" = "413"
 
-# Pass 10/19: backend that closes without sending anything yields 502
-echo "Pass 10/19"
+# Pass 10/20: backend that closes without sending anything yields 502
+echo "Pass 10/20"
 python3 - <<'EOF' &
 import socket
 srv = socket.socket()
@@ -137,9 +139,9 @@ code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://localhost:808
 kill $MUTE 2>/dev/null || true
 test "$code" = "502"
 
-# Pass 11/19: malformed proxy-redirect refuses to start instead of
+# Pass 11/20: malformed proxy-redirect refuses to start instead of
 # silently dropping the rule and serving /api/** from the docroot
-echo "Pass 11/19"
+echo "Pass 11/20"
 badconf=$(mktemp)
 cat > "$badconf" <<CONF
 server bad {
@@ -170,9 +172,9 @@ timeout 5 ../src/merecat -f "$badconf" -n -l err srv && rc=0 || rc=$?
 rm -f "$badconf"
 test "$rc" != "0" && test "$rc" != "124"
 
-# Pass 12/19: backend that resets the connection (closes without reading
+# Pass 12/20: backend that resets the connection (closes without reading
 # the request) yields 502, not an empty reply
-echo "Pass 12/19"
+echo "Pass 12/20"
 python3 - <<'EOF' &
 import socket
 srv = socket.socket()
@@ -190,9 +192,9 @@ code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://localhost:808
 kill $RST 2>/dev/null || true
 test "$code" = "502"
 
-# Pass 13/19: successful proxied requests show up in the access log with
+# Pass 13/20: successful proxied requests show up in the access log with
 # the backend's status code
-echo "Pass 13/19"
+echo "Pass 13/20"
 logconf=$(mktemp)
 logfile=$(mktemp)
 cat > "$logconf" <<CONF
@@ -213,8 +215,8 @@ rm -f "$logconf"
 grep '"GET /proxy/logged HTTP/1.1" 200' "$logfile"
 rm -f "$logfile"
 
-# Pass 14/19: IPv6-only backend, configured as a bracketed literal
-echo "Pass 14/19"
+# Pass 14/20: IPv6-only backend, configured as a bracketed literal
+echo "Pass 14/20"
 python3 - <<'EOF' &
 import http.server, json, socket
 
@@ -243,11 +245,11 @@ echo "$resp" | grep '"family": "inet6"'
 # Host: header must carry the bracketed literal, RFC 7230
 echo "$resp" | grep '"host": "\[::1\]"'
 
-# Pass 15/19: proxy-redirect = "default" derives FROM and TO from the rule
+# Pass 15/20: proxy-redirect = "default" derives FROM and TO from the rule
 #   Rule: pattern "/dredir/**", backend "http://localhost:9090/" (strip)
 #   Backend returns: Location: http://localhost:9090/redir/foo/target
 #   Merecat rewrites to the relative /dredir/redir/foo/target
-echo "Pass 15/19"
+echo "Pass 15/20"
 loc=$(curl -s -o /dev/null -D - http://localhost:8086/dredir/redir/foo | grep -i '^Location:')
 echo "$loc" | grep "Location: /dredir/redir/foo/target"
 
@@ -313,28 +315,34 @@ STREAMSRV=$!
 trap "kill $BACKEND $STREAM $STREAMSRV 2>/dev/null; rm -f $gone $streamconf; true" EXIT
 sleep 1
 
-# Pass 16/19: a response with no end is passed on as it arrives, and
+# Pass 16/20: a response with no end is passed on as it arrives, and
 # the backend connection goes away when the client does
-echo "Pass 16/19"
+echo "Pass 16/20"
 resp=$(curl -sN --max-time 2 http://localhost:8097/stream/events || true)
 echo "$resp" | grep 'data: one'
 sleep 2
 test -e "$gone"
 
-# Pass 17/19: chunked response, with a chunk extension and a trailer,
+# Pass 17/20: chunked response, with a chunk extension and a trailer,
 # from a backend that keeps the connection open
-echo "Pass 17/19"
+echo "Pass 17/20"
 resp=$(curl -s --max-time 5 http://localhost:8097/stream/chunked)
 test "$resp" = "alphabetagamma"
 
-# Pass 18/19: response larger than any buffer of ours arrives intact
-echo "Pass 18/19"
+# Pass 18/20: response larger than any buffer of ours arrives intact
+echo "Pass 18/20"
 sha=$(head -c 12582912 /dev/zero | sha256sum | cut -d' ' -f1)
 got=$(curl -s --max-time 20 http://localhost:8097/stream/big | sha256sum | cut -d' ' -f1)
 test "$got" = "$sha"
 
-# Pass 19/19: HEAD response has no body to wait for, despite its
+# Pass 19/20: HEAD response has no body to wait for, despite its
 # Content-Length
-echo "Pass 19/19"
+echo "Pass 19/20"
 code=$(curl -sI -o /dev/null -w '%{http_code}' --max-time 5 http://localhost:8097/stream/head)
 test "$code" = "200"
+
+# Pass 20/20: PATCH, which RESTCONF needs, is forwarded with its body
+echo "Pass 20/20"
+resp=$(curl -s -X PATCH -d 'hello' http://localhost:8086/proxy/patch)
+echo "$resp" | grep '"path": "/proxy/patch"'
+echo "$resp" | grep '"len": 5'

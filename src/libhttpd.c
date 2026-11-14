@@ -1644,7 +1644,7 @@ static void send_authenticate(struct http_conn *hc, char *realm)
 	/* If the request was a POST then there might still be data to be read,
 	** so we need to do a lingering close.
 	*/
-	if (hc->method == METHOD_POST || hc->method == METHOD_PUT)
+	if (hc->method == METHOD_POST || hc->method == METHOD_PUT || hc->method == METHOD_PATCH)
 		hc->should_linger = 1;
 }
 
@@ -2038,6 +2038,9 @@ char *httpd_method_str(int method)
 
 	case METHOD_TRACE:
 		return "TRACE";
+
+	case METHOD_PATCH:
+		return "PATCH";
 
 	default:
 		return "UNKNOWN";
@@ -3003,6 +3006,8 @@ int httpd_parse_request(struct http_conn *hc)
 		hc->method = METHOD_OPTIONS;
 	else if (strcasecmp(method_str, httpd_method_str(METHOD_TRACE)) == 0)
 		hc->method = METHOD_TRACE;
+	else if (strcasecmp(method_str, httpd_method_str(METHOD_PATCH)) == 0)
+		hc->method = METHOD_PATCH;
 	else {
 		httpd_send_err(hc, 501, err501title, "", err501form, method_str);
 		return -1;
@@ -4582,7 +4587,8 @@ static void cgi_child(struct http_conn *hc)
 	** interposer process, depending on if we've read some of the data
 	** into our buffer.
 	*/
-	if ((hc->method == METHOD_POST || hc->method == METHOD_PUT) && hc->read_idx >= hc->checked_idx) {
+	if ((hc->method == METHOD_POST || hc->method == METHOD_PUT || hc->method == METHOD_PATCH) &&
+	    hc->read_idx >= hc->checked_idx) {
 		int p[2];
 
 		if (pipe(p) < 0) {

@@ -95,7 +95,7 @@ compression using zlib.
   `max-age > 0`
 - Allow downloading files with the execute bit set, thttpd returned
   403 Forbidden, which backfires for simple file servers
-- Answer `OPTIONS` requests directly, and parse `PUT`, `DELETE`, etc.
+- Answer `OPTIONS` requests directly, and parse `PUT`, `PATCH`, `DELETE`, etc.
   for dispatch to CGI
 - CGI: Allow handling other HTTP methods besides GET/HEAD/POST, from
   thttpd v2.29, change by Jef Poskanzer
