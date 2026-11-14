@@ -44,11 +44,14 @@ compression using zlib.
   (nginx-style path rewriting).  Up to 8 rules are supported per server
   block.  Closes #20
 
-  Requests are forwarded as HTTP/1.0 and both request body and response
-  are buffered in full, capped at 8 MiB: larger bodies are rejected with
-  413, larger responses with 502.  A backend that stalls for 60 seconds
-  is dropped with a 502 to the client.  Proxied requests are access
-  logged with the status code returned by the backend
+  Requests are forwarded as HTTP/1.0.  The request body is buffered in
+  full and capped at 8 MiB; larger bodies are rejected with 413.  The
+  response is passed on to the client as it arrives, so its size is not
+  limited and event streams (SSE) work.  A backend that stalls for 60
+  seconds is dropped, with a 502 to the client if nothing has been sent
+  yet.  The exception is a `text/event-stream` response, which may stay
+  silent for as long as the client is there.  Proxied requests are access logged
+  with the status code returned by the backend
 
 - Add `host` filter to `proxy-pass` rules for multihoming (virtual host)
   setups.  When `virtual-host = true` is enabled, each `proxy-pass` rule

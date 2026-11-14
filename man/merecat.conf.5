@@ -428,16 +428,20 @@ to the backend.  If the backend URL has no path (or only
 the original request URI is forwarded unchanged.
 .Pp
 Requests are forwarded as HTTP/1.0 with
-.Qq Connection: close ,
-and both the request body and the backend response are buffered in
-full before being relayed.  Request bodies and responses are limited
-to 8 MiB: a larger request body is rejected with
-.Qq 413 Request Entity Too Large ,
-a larger response with
-.Qq 502 Bad Gateway .
+.Qq Connection: close .
+The request body is buffered in full before it is forwarded and is
+limited to 8 MiB.  A larger one is rejected with
+.Qq 413 Request Entity Too Large .
+The backend response is passed on to the client as it arrives, so
+its size is not limited and event streams (SSE) work.
+.Pp
 A backend that is down, resets the connection, or stalls for 60
-seconds without making progress also results in a
+seconds before it has sent its response headers results in a
 .Qq 502 Bad Gateway .
+After that, a backend that stalls for 60 seconds has its response cut
+short.  The exception is a response with
+.Qq Content-Type: text/event-stream ,
+which may stay silent for as long as the client remains connected.
 Proxied requests are access logged with the status code returned by
 the backend.
 .Pp

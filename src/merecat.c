@@ -28,6 +28,7 @@
 
 #include <config.h>
 
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <getopt.h>
@@ -46,6 +47,7 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <sys/uio.h>
+#include <netinet/tcp.h>
 
 #ifdef HAVE_ZLIB_H
 #include <zlib.h>
@@ -158,10 +160,17 @@ typedef struct {
 	char              *proxy_req;       /* HTTP request to send to backend */
 	size_t             proxy_req_len;   /* Total request length */
 	size_t             proxy_req_sent;  /* Bytes forwarded to backend so far */
-	char              *proxy_resp;      /* Buffered response from backend */
+	char              *proxy_resp;      /* Response buffer, headers then pieces of body */
 	size_t             proxy_resp_size; /* Allocated response buffer size */
-	size_t             proxy_resp_len;  /* Bytes received from backend */
-	size_t             proxy_resp_sent; /* Bytes forwarded to client so far */
+	size_t             proxy_resp_len;  /* Bytes in buffer from backend */
+	size_t             proxy_resp_sent; /* Bytes of buffer forwarded to client */
+	int                proxy_framing;   /* PROXY_FRAME_*, how the response body ends */
+	int                proxy_chunk;     /* PROXY_CHUNK_*, chunked decoder state */
+	int                proxy_mark;      /* Chunked decoder, seen non-size data on line */
+	size_t             proxy_left;      /* Bytes left of body, or of current chunk */
+	int                proxy_done;      /* Response complete, close when flushed */
+	int                proxy_stream;    /* Event stream, no idle timeout */
+	unsigned long      lap;             /* Last main loop lap to service us */
 } connecttab;
 static connecttab *connects;
 static int num_connects, max_connects, first_free_connect;
@@ -176,11 +185,21 @@ static int httpd_conn_count;
 /* Proxy-pass states: backend fd is in fdwatch (not conn_fd) */
 #define CNST_PROXY_CONNECTING 5  /* Waiting for non-blocking connect() */
 #define CNST_PROXY_SENDING    6  /* Sending HTTP request to backend */
-#define CNST_PROXY_READING    7  /* Reading HTTP response from backend */
+#define CNST_PROXY_READING    7  /* Reading HTTP response headers from backend */
 /* Response-forwarding state: conn_fd is back in fdwatch */
 #define CNST_PROXY_SEND_RESP  8  /* Forwarding buffered response to client */
 #define CNST_SSL_ACCEPTING    9  /* TLS handshake in progress */
 #define CNST_PROXY_BODY      10  /* Buffering request body, conn_fd in fdwatch */
+#define CNST_PROXY_RELAY     11  /* Waiting for more response body, both fds in fdwatch */
+
+/* How the end of a proxied response body is found */
+#define PROXY_FRAME_NONE      0  /* Backend closes the connection */
+#define PROXY_FRAME_LENGTH    1  /* Content-Length */
+#define PROXY_FRAME_CHUNKED   2  /* Transfer-Encoding: chunked */
+
+#define PROXY_CHUNK_SIZE      0
+#define PROXY_CHUNK_DATA      1
+#define PROXY_CHUNK_TRAILER   2
 
 static struct httpd *server_list = NULL;
 static volatile sig_atomic_t terminate = 0;
@@ -476,14 +495,24 @@ static int proxy_backend_state(connecttab *c)
 }
 
 
+/* Close the backend, if open.  Must run before conn_state changes: in
+** CNST_PROXY_SEND_RESP the backend fd waits outside fdwatch */
+static void proxy_close(connecttab *c)
+{
+	if (c->proxy_fd == -1)
+		return;
+
+	if (c->conn_state != CNST_PROXY_SEND_RESP)
+		fdwatch_del_fd(c->proxy_fd);
+	close(c->proxy_fd);
+	c->proxy_fd = -1;
+}
+
+
 /* Release proxy state, if any; safe to call for non-proxy connections */
 static void proxy_release(connecttab *c)
 {
-	if (c->proxy_fd != -1) {
-		fdwatch_del_fd(c->proxy_fd);
-		close(c->proxy_fd);
-		c->proxy_fd = -1;
-	}
+	proxy_close(c);
 	free(c->proxy_req);  c->proxy_req  = NULL;
 	free(c->proxy_resp); c->proxy_resp = NULL;
 	c->proxy_rule      = NULL;
@@ -556,6 +585,9 @@ static void clear_connection(connecttab *c, struct timeval *tv)
 		tmr_cancel(c->wakeup_timer);
 		c->wakeup_timer = 0;
 	}
+
+	/* A response cut short may still have its backend open */
+	proxy_close(c);
 
 	/* This is our version of Apache's lingering_close() routine, which is
 	** their version of the often-broken SO_LINGER socket option.  For why
@@ -726,6 +758,7 @@ int handle_newconnect(struct httpd *hs, struct timeval *tv, int fd)
 		c->proxy_resp_size = 0;
 		c->proxy_resp_len  = 0;
 		c->proxy_resp_sent = 0;
+		c->lap             = 0;
 
 		/* Set the connection file descriptor to no-delay mode. */
 		(void)httpd_set_ndelay(c->hc->conn_fd);
@@ -743,8 +776,8 @@ int handle_newconnect(struct httpd *hs, struct timeval *tv, int fd)
 ** Proxy-pass: non-blocking reverse proxy state machine
 ** -----------------------------------------------------------------------*/
 
-#define PROXY_RESP_INITIAL  65536
-#define PROXY_RESP_MAX      (8 * 1024 * 1024)
+#define PROXY_BUF_SIZE      65536
+#define PROXY_HDR_MAX       (2 * PROXY_BUF_SIZE)
 #define PROXY_BODY_MAX      (8 * 1024 * 1024)
 
 /*
@@ -873,6 +906,13 @@ static void proxy_error(connecttab *c, struct timeval *tv)
 {
 	struct http_conn *hc = c->hc;
 
+	/* Headers already went out, too late for a 502: cut it short */
+	if (c->conn_state == CNST_PROXY_RELAY) {
+		hc->do_keep_alive = 0;
+		clear_connection(c, tv);
+		return;
+	}
+
 	proxy_release(c);
 
 	/* Restore conn_fd and reset state for the normal finish/clear path */
@@ -909,14 +949,21 @@ static void proxy_start(connecttab *c, struct timeval *tv)
 	int                fd = -1;
 
 	/* Allocate response buffer */
-	c->proxy_resp = malloc(PROXY_RESP_INITIAL);
+	c->proxy_resp = malloc(PROXY_BUF_SIZE);
 	if (!c->proxy_resp) {
 		syslog(LOG_ERR, "proxy-pass: out of memory for response buffer");
 		goto err;
 	}
-	c->proxy_resp_size = PROXY_RESP_INITIAL;
+	c->proxy_resp_size = PROXY_BUF_SIZE;
 	c->proxy_resp_len  = 0;
 	c->proxy_resp_sent = 0;
+	c->proxy_framing   = PROXY_FRAME_NONE;
+	c->proxy_chunk     = PROXY_CHUNK_SIZE;
+	c->proxy_mark      = 0;
+	c->proxy_left      = 0;
+	c->proxy_done      = 0;
+	c->proxy_stream    = 0;
+	hc->bytes_sent     = 0;
 
 	/* Build the forwarded request (headers + optional body) */
 	c->proxy_req = proxy_build_request(c);
@@ -1014,7 +1061,7 @@ static void handle_proxy_connect(connecttab *c, struct timeval *tv)
  * Rewrite Location: and Refresh: headers in the buffered response,
  * replacing redirect_from with redirect_to, so backend redirects stay
  * inside the proxied sub-path.  Only the header region is touched;
- * a rewrite that would exceed PROXY_RESP_MAX is skipped with a warning.
+ * a rewrite that would exceed PROXY_HDR_MAX is skipped with a warning.
  */
 static void proxy_rewrite_headers(connecttab *c)
 {
@@ -1091,11 +1138,11 @@ static void proxy_rewrite_headers(connecttab *c)
 			ssize_t delta = (ssize_t)to_len - (ssize_t)from_len;
 			if (delta > 0) {
 				size_t new_len = len + (size_t)delta;
-				if (new_len > PROXY_RESP_MAX) {
+				if (new_len > PROXY_HDR_MAX) {
 					syslog(LOG_WARNING,
 					       "proxy-redirect: skipping rewrite, "
 					       "buffer would exceed %d bytes",
-					       PROXY_RESP_MAX);
+					       PROXY_HDR_MAX);
 					return;
 				}
 				if (new_len > c->proxy_resp_size) {
@@ -1154,132 +1201,272 @@ static const char *proxy_header(const char *buf, size_t hdr_len, const char *nam
 	return NULL;
 }
 
-/* True once a chunked body is fully buffered, i.e. the terminating
-** zero-length chunk and its trailing CRLF are present. */
-static int proxy_chunked_done(const char *body, size_t len)
+/*
+** Feed N more body bytes to the chunked decoder.  We forward the body
+** verbatim, so all it does is find the end: the zero-length chunk and
+** the empty line after any trailers.
+*/
+static void proxy_chunked(connecttab *c, const char *p, size_t n)
 {
-	size_t pos = 0;
+	while (n && !c->proxy_done) {
+		size_t skip;
+		char   ch;
 
-	for (;;) {
-		const char *nl = memmem(body + pos, len - pos, "\r\n", 2);
-		size_t      line, sz;
+		switch (c->proxy_chunk) {
+		case PROXY_CHUNK_SIZE:	/* hex size, extension ignored, to LF */
+			ch = *p++;
+			n--;
+			if (ch == '\n') {
+				if (c->proxy_left) {
+					c->proxy_left += 2;	/* data + CRLF */
+					c->proxy_chunk = PROXY_CHUNK_DATA;
+				} else {
+					c->proxy_chunk = PROXY_CHUNK_TRAILER;
+				}
+				c->proxy_mark = 0;
+			} else if (!c->proxy_mark && isxdigit((unsigned char)ch)) {
+				c->proxy_left = c->proxy_left * 16 +
+					(isdigit((unsigned char)ch) ? ch - '0' : (ch | 0x20) - 'a' + 10);
+			} else if (ch != '\r') {
+				c->proxy_mark = 1;	/* in chunk extension */
+			}
+			break;
 
-		if (!nl)
-			return 0;
-		sz   = strtoul(body + pos, NULL, 16);
-		line = (size_t)(nl - (body + pos)) + 2;
-		if (sz == 0)
-			return pos + line + 2 <= len;	/* final CRLF present */
-		pos += line + sz + 2;
-		if (pos > len)
-			return 0;
+		case PROXY_CHUNK_DATA:
+			skip = MIN(n, c->proxy_left);
+			p += skip;
+			n -= skip;
+			c->proxy_left -= skip;
+			if (!c->proxy_left)
+				c->proxy_chunk = PROXY_CHUNK_SIZE;
+			break;
+
+		case PROXY_CHUNK_TRAILER:	/* ends with an empty line */
+			ch = *p++;
+			n--;
+			if (ch == '\n') {
+				if (!c->proxy_mark)
+					c->proxy_done = 1;
+				c->proxy_mark = 0;
+			} else if (ch != '\r') {
+				c->proxy_mark = 1;	/* line has content */
+			}
+			break;
+		}
 	}
 }
 
 /*
-** We forward the backend response verbatim, so we only need to detect
-** its end, not de-frame it.  An HTTP/1.1 backend may keep the connection
-** open rather than closing, so relying on EOF alone hangs; honour the
-** Content-Length or chunked framing.  With neither we still fall back to
-** the backend closing (handled by the read() == 0 path).
+** Account for N more body bytes from the backend.  An HTTP/1.1 backend
+** may keep the connection open rather than closing, so relying on EOF
+** alone hangs; honour the Content-Length or chunked framing.  With
+** neither, the response ends when the backend closes.
 */
-static int proxy_response_complete(connecttab *c)
+static void proxy_body(connecttab *c, const char *p, size_t n)
 {
-	char       *buf = c->proxy_resp;
-	size_t      len = c->proxy_resp_len;
-	const char *val;
-	char       *hdr_end;
-	size_t      hdr_len, body_len;
+	switch (c->proxy_framing) {
+	case PROXY_FRAME_LENGTH:
+		c->proxy_left -= MIN(n, c->proxy_left);
+		if (!c->proxy_left)
+			c->proxy_done = 1;
+		break;
+
+	case PROXY_FRAME_CHUNKED:
+		proxy_chunked(c, p, n);
+		break;
+
+	default:
+		break;
+	}
+}
+
+/* Pick up the backend status code so the completed request is access
+** logged, see httpd_send_response() */
+static int proxy_status(connecttab *c)
+{
+	char   line[16];
+	size_t n = MIN(c->proxy_resp_len, sizeof(line) - 1);
+	int    code = 0;
+
+	memcpy(line, c->proxy_resp, n);
+	line[n] = '\0';
+	if (sscanf(line, "HTTP/%*s %d", &code) == 1)
+		c->hc->status = code;
+
+	return code;
+}
+
+/*
+** An event stream can sit silent for hours, so it gets no idle timeout.
+** Have TCP probe
+** both ends instead, or a peer that vanished without a FIN holds on to
+** the slot forever.
+*/
+static void proxy_keepalive(int fd)
+{
+	int on = 1;
+
+	if (setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on)) < 0)
+		return;
+#if defined(TCP_KEEPIDLE) && defined(TCP_KEEPINTVL) && defined(TCP_KEEPCNT)
+	{
+		int idle = IDLE_READ_TIMELIMIT, intvl = 10, cnt = 3;
+
+		setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE,  &idle,  sizeof(idle));
+		setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof(intvl));
+		setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT,   &cnt,   sizeof(cnt));
+	}
+#endif
+}
+
+/*
+** Once the response headers are in: note the status, work out how the
+** body is framed, and rewrite redirect headers.  From here on the
+** response is passed on to the client as it arrives.  Returns zero as
+** long as the headers are incomplete.
+*/
+static int proxy_headers(connecttab *c)
+{
+	struct http_conn *hc  = c->hc;
+	char             *buf = c->proxy_resp;
+	size_t            len = c->proxy_resp_len;
+	const char       *val;
+	char             *hdr_end;
+	size_t            hdr_len;
+	int               code;
 
 	hdr_end = memmem(buf, len, "\r\n\r\n", 4);
 	if (!hdr_end)
-		return 0;			/* headers still incomplete */
-	hdr_len  = (size_t)(hdr_end - buf) + 4;
-	body_len = len - hdr_len;
+		return 0;
+	hdr_len = (size_t)(hdr_end - buf) + 4;
 
-	val = proxy_header(buf, hdr_len, "transfer-encoding");
-	if (val) {
-		while (*val == ' ' || *val == '\t')
-			val++;
-		if (strncasecmp(val, "chunked", 7) == 0)
-			return proxy_chunked_done(hdr_end + 4, body_len);
+	code = proxy_status(c);
+	if (hc->method == METHOD_HEAD || code == 204 || code == 304) {
+		c->proxy_done = 1;	/* never a body, whatever the headers say */
+	} else {
+		val = proxy_header(buf, hdr_len, "transfer-encoding");
+		if (val) {
+			while (*val == ' ' || *val == '\t')
+				val++;
+			if (strncasecmp(val, "chunked", 7) == 0)
+				c->proxy_framing = PROXY_FRAME_CHUNKED;
+		}
+
+		val = proxy_header(buf, hdr_len, "content-length");
+		if (val && c->proxy_framing == PROXY_FRAME_NONE) {
+			c->proxy_framing = PROXY_FRAME_LENGTH;
+			c->proxy_left    = strtoul(val, NULL, 10);
+		}
+
+		proxy_body(c, buf + hdr_len, len - hdr_len);
+
+		val = proxy_header(buf, hdr_len, "content-type");
+		if (val) {
+			while (*val == ' ' || *val == '\t')
+				val++;
+			if (strncasecmp(val, "text/event-stream", 17) == 0)
+				c->proxy_stream = 1;
+		}
+		if (!c->proxy_done && c->proxy_stream) {
+			proxy_keepalive(hc->conn_fd);
+			proxy_keepalive(c->proxy_fd);
+		}
 	}
-
-	val = proxy_header(buf, hdr_len, "content-length");
-	if (val)
-		return body_len >= strtoul(val, NULL, 10);
-
-	return 0;			/* no framing: wait for the backend to close */
-}
-
-/*
-** The full backend response is buffered: note the status for the access
-** log, close the backend, optionally rewrite redirect headers, and hand
-** the response to the client.
-*/
-static void proxy_finish(connecttab *c, struct timeval *tv)
-{
-	struct http_conn *hc = c->hc;
-
-	syslog(LOG_DEBUG, "proxy-pass: %zu byte response from %s for %s",
-	       c->proxy_resp_len, c->proxy_rule->host, hc->encodedurl);
-
-	/* Pick up the backend status code so the completed request is
-	** access logged, see httpd_send_response()
-	*/
-	if (c->proxy_resp_len >= 12) {
-		char   status_line[16];
-		size_t n = c->proxy_resp_len < sizeof(status_line) - 1
-			   ? c->proxy_resp_len : sizeof(status_line) - 1;
-		int    code;
-
-		memcpy(status_line, c->proxy_resp, n);
-		status_line[n] = '\0';
-		if (sscanf(status_line, "HTTP/%*s %d", &code) == 1)
-			hc->status = code;
-	}
-
-	fdwatch_del_fd(c->proxy_fd);
-	close(c->proxy_fd);
-	c->proxy_fd = -1;
-
-	free(c->proxy_req);
-	c->proxy_req = NULL;
 
 	/* Rewrite Location:/Refresh: headers if proxy-redirect is configured */
 	if (c->proxy_rule->redirect_from)
 		proxy_rewrite_headers(c);
 
-	/* Hand the buffered response back to the client */
-	hc->bytes_sent = 0;
-	c->active_at = tv->tv_sec;
-	fdwatch_add_fd(hc->conn_fd, c, FDW_WRITE);
-	c->conn_state = CNST_PROXY_SEND_RESP;
+	return 1;
 }
 
-/* CNST_PROXY_READING: buffer the backend response, honouring its framing */
-static void handle_proxy_read(connecttab *c, struct timeval *tv)
+/*
+** Write what is buffered to the client.  Returns 1 when all of it is
+** gone, 0 if the client cannot take more right now, and -1 if the
+** client is gone, in which case the connection has been cleared.
+*/
+static int proxy_write(connecttab *c, struct timeval *tv)
 {
 	struct http_conn *hc = c->hc;
 	ssize_t           sz;
 
-	/* Grow the response buffer if it is full, allowing one byte past
-	** the cap so an exactly-PROXY_RESP_MAX response can reach its EOF
-	*/
-	if (c->proxy_resp_len >= c->proxy_resp_size) {
-		size_t  new_size = c->proxy_resp_size * 2;
-		char   *new_buf;
+	if (c->proxy_resp_sent >= c->proxy_resp_len)
+		return 1;
 
-		if (new_size > PROXY_RESP_MAX)
-			new_size = PROXY_RESP_MAX + 1;
-		new_buf = realloc(c->proxy_resp, new_size);
-		if (!new_buf) {
-			syslog(LOG_ERR, "proxy-pass: out of memory growing response buffer");
-			proxy_error(c, tv);
+	sz = httpd_write(hc,
+			 c->proxy_resp + c->proxy_resp_sent,
+			 c->proxy_resp_len - c->proxy_resp_sent);
+
+	if (sz == 0 || (sz < 0 && (errno == EWOULDBLOCK || errno == EAGAIN)))
+		return 0;
+
+	if (sz < 0) {
+		if (errno != EPIPE && errno != ECONNRESET)
+			syslog(LOG_ERR, "proxy-pass: write client: %s", strerror(errno));
+		hc->do_keep_alive = 0;
+		clear_connection(c, tv);
+		return -1;
+	}
+
+	c->proxy_resp_sent += sz;
+	hc->bytes_sent     += sz;
+	c->active_at        = tv->tv_sec;
+
+	return c->proxy_resp_sent >= c->proxy_resp_len;
+}
+
+/*
+** Hand what we have buffered to the client.  When relaying, the client
+** usually takes it at once and nothing else changes.  Otherwise wait
+** for the client in CNST_PROXY_SEND_RESP, with the backend closed if
+** that was the last of the response, or parked outside fdwatch so a
+** slow client cannot make us buffer more than PROXY_BUF_SIZE.
+*/
+static void proxy_flush(connecttab *c, struct timeval *tv)
+{
+	struct http_conn *hc = c->hc;
+
+	if (c->conn_state == CNST_PROXY_RELAY && !c->proxy_done) {
+		int rc = proxy_write(c, tv);
+
+		if (rc < 0)
+			return;
+		if (rc) {
+			c->proxy_resp_len  = 0;
+			c->proxy_resp_sent = 0;
 			return;
 		}
-		c->proxy_resp      = new_buf;
-		c->proxy_resp_size = new_size;
+	}
+
+	if (c->proxy_done)
+		proxy_close(c);
+	else
+		fdwatch_del_fd(c->proxy_fd);
+
+	if (c->conn_state == CNST_PROXY_RELAY)
+		fdwatch_del_fd(hc->conn_fd);
+	fdwatch_add_fd(hc->conn_fd, c, FDW_WRITE);
+
+	c->active_at  = tv->tv_sec;
+	c->conn_state = CNST_PROXY_SEND_RESP;
+}
+
+/*
+** CNST_PROXY_READING: collect the backend response headers.  Also the
+** backend half of CNST_PROXY_RELAY, reading the next piece of body.
+*/
+static void handle_proxy_read(connecttab *c, struct timeval *tv)
+{
+	struct http_conn *hc    = c->hc;
+	int               relay = c->conn_state == CNST_PROXY_RELAY;
+	ssize_t           sz;
+
+	/* The buffer is empty when relaying, so this is all headers */
+	if (c->proxy_resp_len >= c->proxy_resp_size) {
+		syslog(LOG_ERR, "proxy-pass: response headers from %s exceed %zu bytes",
+		       c->proxy_rule->host, c->proxy_resp_size);
+		proxy_error(c, tv);
+		return;
 	}
 
 	sz = read(c->proxy_fd,
@@ -1296,63 +1483,76 @@ static void handle_proxy_read(connecttab *c, struct timeval *tv)
 
 	if (sz == 0) {
 		/* Backend sent nothing: 502, never enter the send state empty */
-		if (c->proxy_resp_len == 0) {
+		if (!relay && c->proxy_resp_len == 0) {
 			syslog(LOG_ERR, "proxy-pass: empty response from %s for %s",
 			       c->proxy_rule->host, hc->encodedurl);
 			proxy_error(c, tv);
 			return;
 		}
 
-		/* Backend closed: whatever we have is the full response */
-		proxy_finish(c, tv);
-		return;
+		/* Backend closed: whatever we have is the rest of the response */
+		if (!relay)
+			proxy_status(c);
+		c->proxy_done = 1;
+	} else {
+		c->proxy_resp_len += sz;
+		c->active_at = tv->tv_sec;
+
+		if (relay)
+			proxy_body(c, c->proxy_resp, sz);
+		else if (!proxy_headers(c))
+			return;
 	}
 
-	c->proxy_resp_len += sz;
-	c->active_at = tv->tv_sec;
-
-	if (c->proxy_resp_len > PROXY_RESP_MAX) {
-		syslog(LOG_ERR, "proxy-pass: response exceeds %d bytes", PROXY_RESP_MAX);
-		proxy_error(c, tv);
-		return;
-	}
-
-	/* Finish as soon as the framing says the response is complete, so a
-	** keep-alive backend that does not close does not hang us. */
-	if (proxy_response_complete(c))
-		proxy_finish(c, tv);
+	proxy_flush(c, tv);
 }
 
-/* CNST_PROXY_SEND_RESP: stream the buffered backend response to the client */
-static void handle_proxy_send_resp(connecttab *c, struct timeval *tv)
+/*
+** CNST_PROXY_RELAY: wait for more body from the backend.  The client is
+** watched too.  We are not told which of them woke us up, so try both.
+*/
+static void handle_proxy_relay(connecttab *c, struct timeval *tv)
 {
 	struct http_conn *hc = c->hc;
+	char              buf[256];
 	ssize_t           sz;
 
-	sz = httpd_write(hc,
-			 c->proxy_resp + c->proxy_resp_sent,
-			 c->proxy_resp_len - c->proxy_resp_sent);
-
-	if (sz == 0 || (sz < 0 && (errno == EWOULDBLOCK || errno == EAGAIN)))
-		return;
-
-	if (sz < 0) {
-		if (errno != EPIPE && errno != ECONNRESET)
-			syslog(LOG_ERR, "proxy-pass: write client: %s", strerror(errno));
+	/* Anything the client sends now is dropped, the connection closes
+	** after this response.  All we care about is if it hung up. */
+	sz = httpd_read(hc, buf, sizeof(buf));
+	if (sz == 0 || (sz < 0 && errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK)) {
 		hc->do_keep_alive = 0;
 		clear_connection(c, tv);
 		return;
 	}
 
-	c->proxy_resp_sent += sz;
-	hc->bytes_sent     += sz;
-	c->active_at        = tv->tv_sec;
+	handle_proxy_read(c, tv);
+}
 
-	if (c->proxy_resp_sent >= c->proxy_resp_len) {
+/* CNST_PROXY_SEND_RESP: pass the buffered piece of the response on to the client */
+static void handle_proxy_send_resp(connecttab *c, struct timeval *tv)
+{
+	struct http_conn *hc = c->hc;
+
+	if (proxy_write(c, tv) <= 0)
+		return;
+
+	if (c->proxy_done) {
 		/* Proxy response fully delivered — close gracefully */
+		syslog(LOG_DEBUG, "proxy-pass: %lld byte response from %s for %s",
+		       (long long)hc->bytes_sent, c->proxy_rule->host, hc->encodedurl);
 		hc->do_keep_alive = 0;
 		finish_connection(c, tv);
+		return;
 	}
+
+	/* Buffer drained, go back for more */
+	c->proxy_resp_len  = 0;
+	c->proxy_resp_sent = 0;
+	fdwatch_del_fd(hc->conn_fd);
+	fdwatch_add_fd(hc->conn_fd, c, FDW_READ);
+	fdwatch_add_fd(c->proxy_fd, c, FDW_READ);
+	c->conn_state = CNST_PROXY_RELAY;
 }
 
 /* CNST_PROXY_BODY: buffer the client request body, then connect to backend */
@@ -1921,6 +2121,12 @@ static void idle(arg_t arg, struct timeval *now)
 			}
 			break;
 
+		case CNST_PROXY_RELAY:
+			/* An event stream is quiet for as long as it likes;
+			** proxy_keepalive() minds both ends */
+			if (c->proxy_stream)
+				break;
+			/* fallthrough */
 		case CNST_PROXY_CONNECTING:
 		case CNST_PROXY_SENDING:
 		case CNST_PROXY_READING:
@@ -2218,6 +2424,7 @@ int main(int argc, char **argv)
 	int background = 1;
 	int do_syslog  = 1;
 	int num_ready;
+	unsigned long lap = 0;
 	int num, cnum;
 	int nfiles, want;
 	int c;
@@ -2627,6 +2834,7 @@ int main(int argc, char **argv)
 			got_hup = 0;
 
 		/* Do the fd watch. */
+		lap++;
 		num_ready = fdwatch(tmr_mstimeout(&tv));
 		if (num_ready < 0) {
 			if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)
@@ -2663,6 +2871,14 @@ int main(int argc, char **argv)
 			if (!ct)
 				continue;
 
+			/* A relaying proxy connection watches two fds, so it
+			** can come up twice.  Handling the first event may
+			** have changed which fds are watched, and for what,
+			** so the second one is stale: once per lap. */
+			if (ct->lap == lap)
+				continue;
+			ct->lap = lap;
+
 			hc = ct->hc;
 
 			/*
@@ -2671,7 +2887,9 @@ int main(int argc, char **argv)
 			 * one so we don't mistake a quiescent client fd for an
 			 * error and tear down a live proxy connection.
 			 */
-			if (proxy_backend_state(ct))
+			if (ct->conn_state == CNST_PROXY_RELAY)
+				fd_ok = 1; /* either fd, the handler tries both */
+			else if (proxy_backend_state(ct))
 				fd_ok = fdwatch_check_fd(ct->proxy_fd);
 			else
 				fd_ok = fdwatch_check_fd(hc->conn_fd);
@@ -2711,6 +2929,10 @@ int main(int argc, char **argv)
 
 				case CNST_PROXY_SEND_RESP:
 					handle_proxy_send_resp(ct, &tv);
+					break;
+
+				case CNST_PROXY_RELAY:
+					handle_proxy_relay(ct, &tv);
 					break;
 
 				case CNST_SSL_ACCEPTING:
