@@ -400,7 +400,9 @@ Client IP address (or the value already in
 .Cm X-Forwarded-For
 if the client is itself a proxy).
 .It Cm X-Real-IP
-Client IP address.
+Address of the peer that connected to Merecat.  Unlike
+.Cm X-Forwarded-For ,
+a client cannot set it.
 .It Cm X-Forwarded-Proto
 .Qq http
 or

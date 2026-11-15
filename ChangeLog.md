@@ -39,7 +39,8 @@ compression using zlib.
   supported using bracketed literals, e.g. `http://[::1]:3000`; when a
   name has both A and AAAA records the IPv4 address is preferred.
   Forwarded requests include `X-Forwarded-For`, `X-Real-IP`, and
-  `X-Forwarded-Proto` headers.  When the backend URL carries a path
+  `X-Forwarded-Proto` headers.  `X-Real-IP` is always the address of
+  the peer, also when the client sent an `X-Forwarded-For`.  When the backend URL carries a path
   component, the matched URL prefix is stripped before forwarding
   (nginx-style path rewriting).  Up to 8 rules are supported per server
   block.  Closes #20

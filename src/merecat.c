@@ -791,6 +791,7 @@ static char *proxy_build_request(connecttab *c)
 	struct http_proxy *pr  = c->proxy_rule;
 	const char        *method = httpd_method_str(hc->method);
 	const char        *client = httpd_client(hc);
+	const char        *peer   = httpd_ntoa(&hc->client); /* Not X-Forwarded-For's word for it */
 	const char        *proto  = hc->hs->ctx ? "https" : "http";
 	const char        *url    = hc->encodedurl;
 	const char        *host   = pr->host;
@@ -850,7 +851,7 @@ static char *proxy_build_request(connecttab *c)
 		method,
 		url,
 		host,
-		client, client, proto,
+		client, peer, proto,
 		(hc->accept    && *hc->accept)    ? "Accept: "          : "",
 		(hc->accept    && *hc->accept)    ? hc->accept          : "",
 		(hc->accept    && *hc->accept)    ? "\r\n"              : "",
