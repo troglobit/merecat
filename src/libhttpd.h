@@ -136,6 +136,7 @@ struct http_proxy {
 	int            strip_prefix; /* Strip matched URL prefix before forwarding */
 	char          *redirect_from;/* Rewrite Location/Refresh: replace this prefix ... */
 	char          *redirect_to;  /* ... with this prefix (both NULL = disabled) */
+	int            stream_timeout;/* Seconds an event stream may last, 0 = forever */
 	sockaddr_t     sa;           /* Pre-resolved backend address */
 	socklen_t      salen;        /* Length of sa */
 	int            resolved;     /* Whether sa is valid */
@@ -310,7 +311,8 @@ extern int httpd_redirect_add(struct httpd *hs, int code, char *pattern, char *l
 extern int httpd_location_add(struct httpd *hs, char *pattern, char *path);
 
 /* Enable HTTP reverse proxy -- Note: O(n) lookup per HTTP request */
-extern int httpd_proxy_add(struct httpd *hs, char *pattern, char *vhost, char *backend, char *redirect);
+extern int httpd_proxy_add(struct httpd *hs, char *pattern, char *vhost, char *backend, char *redirect,
+			   int stream_timeout);
 
 /* Match request URL against proxy rules.  Returns matching rule, or NULL. */
 extern struct http_proxy *httpd_proxy_match(struct http_conn *hc);

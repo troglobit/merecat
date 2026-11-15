@@ -64,6 +64,7 @@ struct srv {
 		char *vhost;	/* Optional Host: filter for multihoming */
 		char *backend;	/* Backend URL, e.g. "http://localhost:3000" */
 		char *redirect;	/* Optional "FROM TO" for Location/Refresh rewriting */
+		int   stream_timeout; /* Seconds an event stream may last */
 	} proxy[MAX_PROXIES];
 };
 

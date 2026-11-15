@@ -438,7 +438,8 @@ static char *slash_prefix(const char *str, size_t n)
 	return s;
 }
 
-int httpd_proxy_add(struct httpd *hs, char *pattern, char *vhost, char *backend, char *redirect)
+int httpd_proxy_add(struct httpd *hs, char *pattern, char *vhost, char *backend, char *redirect,
+		    int stream_timeout)
 {
 	struct http_proxy *pr;
 	struct addrinfo hints, *res;
@@ -460,6 +461,7 @@ int httpd_proxy_add(struct httpd *hs, char *pattern, char *vhost, char *backend,
 	pr->backend  = backend;
 	pr->port     = 80;
 	pr->resolved = 0;
+	pr->stream_timeout = stream_timeout;
 
 	if (vhost) {
 		pr->vhost = strdup(vhost);

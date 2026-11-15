@@ -443,7 +443,9 @@ seconds before it has sent its response headers results in a
 After that, a backend that stalls for 60 seconds has its response cut
 short.  The exception is a response with
 .Qq Content-Type: text/event-stream ,
-which may stay silent for as long as the client remains connected.
+which may stay silent for as long as the client remains connected, see
+.Cm stream-timeout
+below.
 Proxied requests are access logged with the status code returned by
 the backend.
 .Pp
@@ -510,6 +512,18 @@ backend redirects already carry the frontend prefix; the derived
 is then just
 .Qq /
 and only the scheme, host, and port are dropped.
+.Pp
+.It Cm stream-timeout = Ar SEC
+Optional.  How long an event stream, a response with
+.Qq Content-Type: text/event-stream ,
+may last.  When the time is up Merecat ends the response, and the
+client is expected to connect again.  That bounds how long a client
+that has gone quiet holds on to a connection, and it gives a backend
+that authenticates its clients the chance to do so again.  Default:
+.Ar 3600 .
+Set to
+.Ar 0
+to let event streams go on for as long as the client stays.
 .Pp
 Up to
 .Ar 8

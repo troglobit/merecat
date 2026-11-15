@@ -213,7 +213,8 @@ struct httpd *srv_init(struct srv *srv)
 		** from the local document root, see httpd_proxy_add()
 		*/
 		if (httpd_proxy_add(hs, srv->proxy[i].pattern, srv->proxy[i].vhost,
-				    srv->proxy[i].backend, srv->proxy[i].redirect)) {
+				    srv->proxy[i].backend, srv->proxy[i].redirect,
+				    srv->proxy[i].stream_timeout)) {
 			syslog(LOG_ERR, "Invalid proxy-pass \"%s\" in server %s",
 			       srv->proxy[i].pattern, srv->title);
 			exit(1);

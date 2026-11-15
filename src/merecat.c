@@ -964,6 +964,7 @@ static void proxy_start(connecttab *c, struct timeval *tv)
 	c->proxy_left      = 0;
 	c->proxy_done      = 0;
 	c->proxy_stream    = 0;
+	c->started_at      = tv->tv_sec;
 	hc->bytes_sent     = 0;
 
 	/* Build the forwarded request (headers + optional body) */
@@ -2123,10 +2124,19 @@ static void idle(arg_t arg, struct timeval *now)
 			break;
 
 		case CNST_PROXY_RELAY:
-			/* An event stream is quiet for as long as it likes;
-			** proxy_keepalive() minds both ends */
-			if (c->proxy_stream)
+			/* An event stream is quiet for as long as it likes,
+			** proxy_keepalive() minds both ends.  What ends it is
+			** its age: the client comes back, and the backend gets
+			** to check that it still may. */
+			if (c->proxy_stream) {
+				int limit = c->proxy_rule->stream_timeout;
+
+				if (limit > 0 && now->tv_sec - c->started_at >= limit) {
+					c->proxy_done = 1;
+					proxy_flush(c, now);
+				}
 				break;
+			}
 			/* fallthrough */
 		case CNST_PROXY_CONNECTING:
 		case CNST_PROXY_SENDING:

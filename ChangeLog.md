@@ -51,8 +51,10 @@ compression using zlib.
   limited and event streams (SSE) work.  A backend that stalls for 60
   seconds is dropped, with a 502 to the client if nothing has been sent
   yet.  The exception is a `text/event-stream` response, which may stay
-  silent for as long as the client is there.  Proxied requests are access logged
-  with the status code returned by the backend
+  silent for as long as the client is there.  It is ended after an hour,
+  or the `stream-timeout` of the rule, for the client to connect again.
+  Proxied requests are access logged with the status code returned by
+  the backend
 
 - Add `host` filter to `proxy-pass` rules for multihoming (virtual host)
   setups.  When `virtual-host = true` is enabled, each `proxy-pass` rule

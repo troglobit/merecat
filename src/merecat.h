@@ -114,6 +114,11 @@
 */
 #define IDLE_SEND_TIMELIMIT 300
 
+/* CONFIGURE: How many seconds a proxied event stream lasts, unless the
+** proxy-pass rule has a stream-timeout of its own.
+*/
+#define STREAM_TIMELIMIT 3600
+
 /* CONFIGURE: The syslog facility to use.  Using this you can set up your
 ** syslog.conf so that all merecat messages go into a separate file.  Note
 ** that even if you use the -l command line flag to send logging to a

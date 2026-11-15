@@ -161,6 +161,7 @@ static void conf_srv_proxy(struct srv *srv, cfg_t *cfg)
 		srv->proxy[i].vhost    = cfg_getstr(proxy, "host");
 		srv->proxy[i].backend  = cfg_getstr(proxy, "backend");
 		srv->proxy[i].redirect = cfg_getstr(proxy, "proxy-redirect");
+		srv->proxy[i].stream_timeout = cfg_getint(proxy, "stream-timeout");
 	}
 }
 
@@ -244,6 +245,7 @@ static int read_config(char *fn)
 		CFG_STR ("host",           NULL, CFGF_NONE),
 		CFG_STR ("backend",        NULL, CFGF_NONE),
 		CFG_STR ("proxy-redirect", NULL, CFGF_NONE),
+		CFG_INT ("stream-timeout", STREAM_TIMELIMIT, CFGF_NONE),
 		CFG_END ()
 	};
 	cfg_opt_t redirect_opts[] = {
