@@ -168,6 +168,9 @@ compression using zlib.
 - Building now requires pkg-config.  New configure options:
   `--disable-dirlisting`, `--enable-builtin-icons`, `--without-ssl`,
   `--without-zlib`, and `--without-symlinks`
+- `.htaccess`, `.htpasswd`, and `~user/public_html` support is now
+  enabled by default.  Use `--disable-htaccess`, `--disable-htpasswd`,
+  and `--disable-public-html` to build without
 - Release tarballs now come with SHA256 checksums instead of MD5
 
 ### Fixes

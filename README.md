@@ -321,11 +321,11 @@ can be enabled using the `configure` script:
 
 ```
 --enable-builtin-icons  Enable built-in icons for dir listings
---enable-htaccess       Enable .htaccess files for access control
---enable-htpasswd       Enable .htpasswd files for authentication
---enable-public-html    Enable $HOME/public_html as ~USERNAME/
 --enable-msie-padding   Add padding to error messages for Internet Explorer
 --disable-dirlisting    Disable directory listings when no index file is found
+--disable-htaccess      Disable .htaccess files for access control
+--disable-htpasswd      Disable .htpasswd files for authentication
+--disable-public-html   Disable $HOME/public_html as ~USERNAME/
 --without-config        Disable /etc/merecat.conf support using libConfuse
 --without-ssl           Disable HTTPS support, default: enabled
 --without-symlinks      Disable httpd and in.httpd symlinks to merecat

@@ -57,13 +57,16 @@ AC_ARG_ENABLE(builtin-icons,
         AS_HELP_STRING([--enable-builtin-icons], [Enable built-in icons for dir listings]))
 
 AC_ARG_ENABLE(public-html,
-        AS_HELP_STRING([--enable-public-html], [Enable ~user/public_html in non-chrooted setups]))
+        AS_HELP_STRING([--disable-public-html], [Disable ~user/public_html in non-chrooted setups]),,[
+		enable_public_html=yes])
 
 AC_ARG_ENABLE(htaccess,
-        AS_HELP_STRING([--enable-htaccess], [Enable .htaccess files for access control]))
+        AS_HELP_STRING([--disable-htaccess], [Disable .htaccess files for access control]),,[
+		enable_htaccess=yes])
 
 AC_ARG_ENABLE(htpasswd,
-        AS_HELP_STRING([--enable-htpasswd], [Enable .htpasswd files for authentication]))
+        AS_HELP_STRING([--disable-htpasswd], [Disable .htpasswd files for authentication]),,[
+		enable_htpasswd=yes])
 
 AC_ARG_ENABLE(msie-padding,
         AS_HELP_STRING([--enable-msie-padding], [Add padding to error messages for Internet Explorer]))
