@@ -177,6 +177,13 @@ compression using zlib.
 - Release tarballs now come with SHA256 checksums instead of MD5
 
 ### Fixes
+- Fix five second delay for clients asking for `Connection: keep-alive`
+  on replies without a `Content-Length`: files compressed on the fly,
+  error pages, and directory listings.  Such a reply ends where the
+  connection does, so the connection is now closed after it
+- Fix requests cut short after five seconds on a reused keep-alive
+  connection, e.g. a proxied event stream.  The idle timer was left
+  running when the next request arrived
 - Fix `htpasswd` silently producing empty password files on some systems.
   An off-by-one in the salt generator left the salt string unterminated,
   causing `crypt()` to return NULL and skip writing the password entry
