@@ -1018,6 +1018,7 @@ send_mime(struct http_conn *hc, int status, char *title, char *encodings,
 	char fixed_type[500];
 	char buf[1000];
 	int partial_content;
+	int nolength = 0;
 	int s100;
 
 	if (status != 200)
@@ -1084,11 +1085,20 @@ send_mime(struct http_conn *hc, int status, char *title, char *encodings,
 			if (hc->compression_type == COMPRESSION_NONE) {
 				snprintf(buf, sizeof(buf), "Content-Length: %" PRId64 "\r\n", (int64_t)length);
 				add_response(hc, buf);
+			} else {
+				nolength = 1;
 			}
-		} else {
-// Experimental: Allow keep-alive also for dir listings etc.
-//			hc->do_keep_alive = 0;
+		} else if (status != 304) {
+			nolength = 1;
 		}
+
+		/*
+		 * Without a Content-Length the body ends where the
+		 * connection does, so we cannot keep it.  The client
+		 * would sit waiting for more until we time it out.
+		 */
+		if (nolength && hc->method != METHOD_HEAD)
+			hc->do_keep_alive = 0;
 
 		snprintf(buf, sizeof(buf), "Content-Type: %s\r\n", fixed_type);
 		add_response(hc, buf);
