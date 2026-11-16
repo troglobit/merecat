@@ -1638,6 +1638,14 @@ again:
 	hc->read_idx += sz;
 	c->active_at = tv->tv_sec;
 
+	/* A kept connection is idle no more.  What it asks for now may
+	** well take longer than we would have waited for it to ask.
+	*/
+	if (c->linger_timer) {
+		tmr_cancel(c->linger_timer);
+		c->linger_timer = NULL;
+	}
+
 	/* Do we have a complete request yet? */
 	switch (httpd_got_request(hc)) {
 	case GR_NO_REQUEST:
