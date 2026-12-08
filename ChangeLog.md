@@ -177,6 +177,9 @@ compression using zlib.
 - Release tarballs now come with SHA256 checksums instead of MD5
 
 ### Fixes
+- Fix #54: reject requests with an encoded NUL (`%00`) in the path with
+  400 Bad Request.  The path was cut at the NUL, so `file.txt%00.png`
+  served `file.txt`
 - Fix five second delay for clients asking for `Connection: keep-alive`
   on replies without a `Content-Length`: files compressed on the fly,
   error pages, and directory listings.  Such a reply ends where the

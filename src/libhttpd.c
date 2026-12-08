@@ -155,6 +155,7 @@ static int access_check2(struct http_conn *hc, char *dir);
 static void send_dirredirect(struct http_conn *hc);
 static int hexit(char c);
 static void strdecode(char *to, char *from);
+static int nul_in_path(const char *url);
 
 #ifdef GENERATE_INDEXES
 static void strencode(char *to, int tosize, char *from);
@@ -2090,6 +2091,18 @@ static void strdecode(char *to, char *from)
 }
 
 
+/* See issue #54 */
+static int nul_in_path(const char *url)
+{
+	for (; *url != '\0' && *url != '?'; ++url) {
+		if (url[0] == '%' && url[1] == '0' && url[2] == '0')
+			return 1;
+	}
+
+	return 0;
+}
+
+
 #ifdef GENERATE_INDEXES
 /* Copies and encodes a string. */
 static void strencode(char *to, int tosize, char *from)
@@ -3022,6 +3035,11 @@ int httpd_parse_request(struct http_conn *hc)
 		hc->method = METHOD_PATCH;
 	else {
 		httpd_send_err(hc, 501, err501title, "", err501form, method_str);
+		return -1;
+	}
+
+	if (nul_in_path(url)) {
+		httpd_send_err(hc, 400, httpd_err400title, "", httpd_err400form, "9");
 		return -1;
 	}
 
