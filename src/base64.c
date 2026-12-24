@@ -45,7 +45,7 @@ int b64_decode(const char *str, unsigned char *space, int size)
 	for (cp = str; *cp != '\0'; ++cp) {
 		int d;
 
-		d = b64_decode_table[(int)*cp];
+		d = b64_decode_table[(unsigned char)*cp];
 		if (d != -1) {
 			switch (phase) {
 			case 0:
