@@ -385,7 +385,9 @@ HIGH:!aNULL:!kRSA:!PSK:!SRP:!MD5:!RC4:!DHE-RSA-CAMELLIA256-SHA:             \
       <dd>Serve the files of this server from <var class="Ar">DIR</var>, a
           directory in the web server root. The default is the web server root
           itself. Use this to give two servers different content. The directory
-          must exist when <code class="Nm">merecat</code> starts.
+          must exist when <code class="Nm">merecat</code> starts, and with
+          <code class="Cm">check-symlinks = true</code> it cannot be a symbolic
+          link.
         <p class="Pp">This works like a virtual host directory, with the server
             selecting the directory instead of the &quot;Host:&quot; header. The
             shared <span class="Pa">icons/</span>,

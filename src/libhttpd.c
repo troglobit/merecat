@@ -2033,6 +2033,16 @@ int httpd_root_set(struct httpd *hs, const char *path)
 		goto err;
 	}
 
+	/* File names are compared with root after symlinks are expanded */
+	if (!hs->no_symlink_check) {
+		char *rest, *cp = expand_symlinks(root, &rest, 0, 0);
+
+		if (!cp || rest[0] != '\0' || strcmp(cp, root)) {
+			errno = ELOOP;
+			goto err;
+		}
+	}
+
 	free(hs->root);
 	hs->root = root;
 

@@ -349,7 +349,9 @@ a directory in the web server root.  The default is the web server root
 itself.  Use this to give two servers different content.  The directory
 must exist when
 .Nm merecat
-starts.
+starts, and with
+.Cm check-symlinks = true
+it cannot be a symbolic link.
 .Pp
 This works like a virtual host directory, with the server selecting the
 directory instead of the
