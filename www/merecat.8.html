@@ -9,6 +9,54 @@
 </head>
 <body>
   <div id="wrapper">
+<!DOCTYPE html>
+<html>
+<!-- This is an automatically generated file.  Do not edit.
+                                                                -*- nroff -*-
+   The Merecat web server stems from both sthttpd and thttpd, both of
+   which are free software under the 2-clause simplified BSD license.
+  
+   Copyright (c) 1995-2015  Jef Poskanzer <jef@mail.acme.com>
+   All rights reserved.
+  
+   Redistribution and use in source and binary forms, with or without
+   modification, are permitted provided that the following conditions
+   are met:
+   1. Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+   2. Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+  
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+   AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+   IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+   ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNERS OR CONTRIBUTORS BE
+   LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+   CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+   SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+   INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+   CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+   ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+   THE POSSIBILITY OF SUCH DAMAGE.
+ -->
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <style>
+    table.head, table.foot { width: 100%; }
+    td.head-rtitle, td.foot-os { text-align: right; }
+    td.head-vol { text-align: center; }
+    .Nd, .Bf, .Op { display: inline; }
+    .Pa, .Ad { font-style: italic; }
+    .Ms { font-weight: bold; }
+    .Bl-diag > dt { font-weight: bold; }
+    code.Nm, .Fl, .Cm, .Ic, code.In, .Fd, .Fn, .Cd { font-weight: bold;
+      font-family: inherit; }
+  </style>
+  <title>MERECAT(8) (smm)</title>
+</head>
+<body>
 <table class="head">
   <tr>
     <td class="head-ltitle">MERECAT(8)</td>
@@ -17,46 +65,40 @@
   </tr>
 </table>
 <div class="manual-text">
-<h1 class="Sh" title="Sh" id="NAME"><a class="permalink" href="#NAME">NAME</a></h1>
-<code class="Nm" title="Nm">merecat</code> &#x2014;
-<div class="Nd" title="Nd">Simple, small and fast HTTP server</div>
-<h1 class="Sh" title="Sh" id="SYNOPSIS"><a class="permalink" href="#SYNOPSIS">SYNOPSIS</a></h1>
+<section class="Sh">
+<h1 class="Sh" id="NAME"><a class="permalink" href="#NAME">NAME</a></h1>
+<p class="Pp"><code class="Nm">merecat</code> &#x2014; <span class="Nd">Simple,
+    small and fast HTTP server</span></p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="SYNOPSIS"><a class="permalink" href="#SYNOPSIS">SYNOPSIS</a></h1>
 <table class="Nm">
   <tr>
-    <td><code class="Nm" title="Nm">merecat</code></td>
-    <td>[<div class="Op"><code class="Fl" title="Fl">-ghnrsSvV</code></div>]
-      [<div class="Op"><code class="Fl" title="Fl">-c</code>
-      <var class="Ar" title="Ar">CGI</var></div>]
-      [<div class="Op"><code class="Fl" title="Fl">-d</code>
-      <var class="Ar" title="Ar">PATH</var></div>]
-      [<div class="Op"><code class="Fl" title="Fl">-f</code>
-      <var class="Ar" title="Ar">FILE</var></div>]
-      [<div class="Op"><code class="Fl" title="Fl">-I</code>
-      <var class="Ar" title="Ar">IDENT</var></div>]
-      [<div class="Op"><code class="Fl" title="Fl">-l</code>
-      <var class="Ar" title="Ar">LEVEL</var></div>]
-      [<div class="Op"><code class="Fl" title="Fl">-p</code>
-      <var class="Ar" title="Ar">PORT</var></div>]
-      [<div class="Op"><code class="Fl" title="Fl">-P</code>
-      <var class="Ar" title="Ar">PIDFN</var></div>]
-      [<div class="Op"><code class="Fl" title="Fl">-t</code>
-      <var class="Ar" title="Ar">FILE</var></div>]
-      [<div class="Op"><code class="Fl" title="Fl">-u</code>
-      <var class="Ar" title="Ar">USER</var></div>]
-      [<div class="Op"><var class="Ar" title="Ar">WEBDIR</var></div>]
-      [<div class="Op"><var class="Ar" title="Ar">HOSTNAME</var></div>]</td>
+    <td><code class="Nm">merecat</code></td>
+    <td>[<code class="Fl">-ghknrsSvV</code>] [<code class="Fl">-c</code>
+      <var class="Ar">CGI</var>] [<code class="Fl">-d</code>
+      <var class="Ar">PATH</var>] [<code class="Fl">-f</code>
+      <var class="Ar">FILE</var>] [<code class="Fl">-I</code>
+      <var class="Ar">IDENT</var>] [<code class="Fl">-l</code>
+      <var class="Ar">LEVEL</var>] [<code class="Fl">-p</code>
+      <var class="Ar">PORT</var>] [<code class="Fl">-P</code>
+      <var class="Ar">PIDFN</var>] [<code class="Fl">-t</code>
+      <var class="Ar">FILE</var>] [<code class="Fl">-u</code>
+      <var class="Ar">USER</var>] [<var class="Ar">WEBDIR</var>]
+      [<var class="Ar">HOSTNAME</var>]</td>
   </tr>
 </table>
-<h1 class="Sh" title="Sh" id="DESCRIPTION"><a class="permalink" href="#DESCRIPTION">DESCRIPTION</a></h1>
-<code class="Nm" title="Nm">merecat</code> started out as a pun at Mongoose,
-  which is another great web server, but is now useful for actual web serving
-  purposes. It is however not a real Meerkat, merely yet another copycat, forked
-  from the great <code class="Nm" title="Nm">thttpd</code> created by Jef
-  Poskanzer.
-<div class="Pp"></div>
-The limited feature set makes Merecat very quick:
-<div class="Pp"></div>
-<ul class="Bl-dash Bd-indent Bl-compac">
+</section>
+<section class="Sh">
+<h1 class="Sh" id="DESCRIPTION"><a class="permalink" href="#DESCRIPTION">DESCRIPTION</a></h1>
+<p class="Pp"><code class="Nm">merecat</code> started out as a pun at Mongoose,
+    which is another great web server, but is now useful for actual web serving
+    purposes. It is however not a real Meerkat, merely yet another copycat,
+    forked from the great <code class="Nm">thttpd</code> created by Jef
+    Poskanzer.</p>
+<p class="Pp">The limited feature set makes Merecat very quick:</p>
+<p class="Pp"></p>
+<ul class="Bl-dash Bd-indent Bl-compact">
   <li>Virtual hosts</li>
   <li>URL-traffic-based throttling</li>
   <li>CGI/1.1</li>
@@ -66,180 +108,189 @@ The limited feature set makes Merecat very quick:
   <li>Dual server support, both HTTP/HTTPS from one process</li>
   <li>HTTP redirect support, per server. E.g., possible to redirect from HTTP to
       HTTPS. Limited set of Nginx style environment variables supported.</li>
+  <li>Reverse proxy support (<code class="Cm">proxy-pass</code>), to front local
+      application servers (Node.js, Python, Go, etc.) while letting Merecat
+      handle TLS termination.</li>
   <li>Native PHP support, using php-cgi, if enabled in
-      <a class="Xr" title="Xr">merecat.conf(5)</a></li>
+      <a class="Xr" href="merecat.conf.5.html">merecat.conf(5)</a></li>
 </ul>
-<div class="Pp"></div>
-The resulting footprint (~140 kiB) makes Merecat suitable for small and embedded
-  systems.
-<h1 class="Sh" title="Sh" id="OPTIONS"><a class="permalink" href="#OPTIONS">OPTIONS</a></h1>
-This program follows the usual UNIX command line syntax. Some options are,
-  however, not available when <code class="Nm" title="Nm">merecat</code> is
-  built with support for <span class="Pa" title="Pa">/etc/merecat.conf</span>.
-  The distributed archive comes with an example configuration file, which should
-  be fairly straightforward to comprehend. For details on the available
-  configuration directives, see <a class="Xr" title="Xr">merecat.conf(5)</a>.
-<div class="Pp"></div>
-The options, in their entirety, are as follows:
+<p class="Pp">The resulting footprint (~170 kiB) makes Merecat suitable for
+    small and embedded systems.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="OPTIONS"><a class="permalink" href="#OPTIONS">OPTIONS</a></h1>
+<p class="Pp">This program follows the usual UNIX command line syntax. Some
+    options are, however, not available when <code class="Nm">merecat</code> is
+    built with support for <span class="Pa">/etc/merecat.conf</span>, which is
+    the default. Then the options <code class="Fl">-d</code>,
+    <code class="Fl">-g</code>, <code class="Fl">-r</code>,
+    <code class="Fl">-S</code>, <code class="Fl">-u</code>, and
+    <code class="Fl">-v</code>, as well as the <var class="Ar">HOSTNAME</var>
+    argument, are replaced by the settings in the configuration file. The
+    distributed archive comes with an example configuration file, which should
+    be fairly straightforward to comprehend. For details on the available
+    configuration directives, see
+    <a class="Xr" href="merecat.conf.5.html">merecat.conf(5)</a>.</p>
+<p class="Pp">The options, in their entirety, are as follows:</p>
 <dl class="Bl-tag">
-  <dt><a class="permalink" href="#c"><code class="Fl" title="Fl" id="c">-c</code></a>
-    <var class="Ar" title="Ar">CGI</var></dt>
-  <dd>Wildcard pattern for CGI programs. The config file setting for this flag
-      is <code class="Cm" title="Cm">cgi-pattern =</code>
-      <var class="Ar" title="Ar">PATTERN</var>. The default is
-      &#x201C;<var class="Ar" title="Ar">**.cgi|/cgi-bin/*</var>&#x201D;.
-    <div class="Pp"></div>
-    For more details, see below.</dd>
-  <dt><a class="permalink" href="#d"><code class="Fl" title="Fl" id="d">-d</code></a>
-    <var class="Ar" title="Ar">PATH</var></dt>
+  <dt id="c"><a class="permalink" href="#c"><code class="Fl">-c</code></a>
+    <var class="Ar">CGI</var></dt>
+  <dd>Enable CGI for programs matching this wildcard pattern, e.g.,
+      &quot;<var class="Ar">**.cgi|/cgi-bin/*</var>&quot;. Use this when running
+      without a config file. With one, the <code class="Cm">cgi</code>
+      &quot;<var class="Ar">PATTERN</var>&quot; <code class="Cm">{}</code>
+      section takes precedence.
+    <p class="Pp">For more details, see below.</p>
+  </dd>
+  <dt id="d"><a class="permalink" href="#d"><code class="Fl">-d</code></a>
+    <var class="Ar">PATH</var></dt>
   <dd>Directory to chdir() to after chrooting. If you are not chrooting use the
-      <var class="Ar" title="Ar">WEBDIR</var> to do a single chdir(). If you are
-      chrooting, this lets you put the web files in a subdirectory of the chroot
-      tree, instead of in the top level mixed in with the chroot files. The
-      config file setting for this flag is
-      <code class="Cm" title="Cm">data-directory =</code>
-      <var class="Ar" title="Ar">DIR</var>.</dd>
-  <dt><a class="permalink" href="#f"><code class="Fl" title="Fl" id="f">-f</code></a>
-    <var class="Ar" title="Ar">FILE</var></dt>
-  <dd>The config file to read. By default
-      <code class="Nm" title="Nm">merecat</code> looks for
-      <span class="Pa" title="Pa">/etc/merecat.conf</span>, unless the software
-      has been configured to use a different prefix.</dd>
-  <dt><a class="permalink" href="#g"><code class="Fl" title="Fl" id="g">-g</code></a></dt>
-  <dd>Use global <span class="Pa" title="Pa">.htpasswd</span> and
-      <span class="Pa" title="Pa">.htaccess</span> files. This means that every
-      file in the entire document tree is protected by a single
-      <span class="Pa" title="Pa">.htpasswd</span> or
-      <span class="Pa" title="Pa">.htaccess</span> file at the top of the tree.
-      Otherwise the semantics of the
-      <span class="Pa" title="Pa">.htpasswd</span> and
-      <span class="Pa" title="Pa">.htaccess</span> files are the same. If this
-      option is set but there is no <span class="Pa" title="Pa">.htpasswd</span>
-      or <span class="Pa" title="Pa">.htaccess</span> files in the top-level
-      directory, then <code class="Nm" title="Nm">merecat</code> proceeds as if
-      the option was not set &#x2014; first looking for local
-      <span class="Pa" title="Pa">.htpasswd</span> and
-      <span class="Pa" title="Pa">.htaccess</span> files, and if they do not
-      exist either then serving the requested file without any password or
-      access restriction.
-    <div class="Pp"></div>
-    The config file setting for this flag is
-      <code class="Cm" title="Cm">global-passwd =</code>
-      <var class="Ar" title="Ar">&lt;true</var> |
-      <var class="Ar" title="Ar">false&gt;</var>.</dd>
-  <dt><a class="permalink" href="#I"><code class="Fl" title="Fl" id="I">-I</code></a>
-    <var class="Ar" title="Ar">IDENT</var></dt>
-  <dd>The <a class="Xr" title="Xr">syslog(3)</a> identity to use for all log
-      messages. Useful when running multiple servers. Defaults to use the
-      program name, i.e.
-      &#x201C;<code class="Nm" title="Nm">merecat</code>&#x201D;.</dd>
-  <dt><a class="permalink" href="#l"><code class="Fl" title="Fl" id="l">-l</code></a>
-    <var class="Ar" title="Ar">LEVEL</var></dt>
-  <dd>Set log level: none, err, info, <var class="Ar" title="Ar">notice</var>,
-      debug</dd>
-  <dt><a class="permalink" href="#n"><code class="Fl" title="Fl" id="n">-n</code></a></dt>
-  <dd>Runs <code class="Nm" title="Nm">merecat</code> in the foreground like a
-      regular program. Required when when running in a process monitor like
-      Finit or systemd. This also enables logging of errors and warnings to
-      stderr, which can be disabled with
-    <code class="Fl" title="Fl">-s</code>.</dd>
-  <dt><a class="permalink" href="#p"><code class="Fl" title="Fl" id="p">-p</code></a>
-    <var class="Ar" title="Ar">PORT</var></dt>
+      <var class="Ar">WEBDIR</var> to do a single chdir(). If you are chrooting,
+      this lets you put the web files in a subdirectory of the chroot tree,
+      instead of in the top level mixed in with the chroot files. The config
+      file setting for this flag is <code class="Cm">data-directory =</code>
+      <var class="Ar">DIR</var>.</dd>
+  <dt id="f"><a class="permalink" href="#f"><code class="Fl">-f</code></a>
+    <var class="Ar">FILE</var></dt>
+  <dd>The config file to read. By default <code class="Nm">merecat</code> looks
+      for <span class="Pa">/etc/merecat.conf</span>, unless the software has
+      been configured to use a different prefix.
+    <p class="Pp">If the default system configuration file is missing, or if
+        <code class="Nm">merecat</code> is started with
+        <code class="Fl">-f</code> <var class="Ar">none</var>,
+        <code class="Nm">merecat</code> will run in stand-alone mode using only
+        command line options like listening port and server root directory.</p>
+  </dd>
+  <dt id="g"><a class="permalink" href="#g"><code class="Fl">-g</code></a></dt>
+  <dd>Use global <span class="Pa">.htpasswd</span> and
+      <span class="Pa">.htaccess</span> files. This means that every file in the
+      entire document tree is protected by a single
+      <span class="Pa">.htpasswd</span> or <span class="Pa">.htaccess</span>
+      file at the top of the tree. Otherwise the semantics of the
+      <span class="Pa">.htpasswd</span> and <span class="Pa">.htaccess</span>
+      files are the same. If this option is set but there is no
+      <span class="Pa">.htpasswd</span> or <span class="Pa">.htaccess</span>
+      files in the top-level directory, then <code class="Nm">merecat</code>
+      proceeds as if the option was not set &#x2014; first looking for local
+      <span class="Pa">.htpasswd</span> and <span class="Pa">.htaccess</span>
+      files, and if they do not exist either then serving the requested file
+      without any password or access restriction.
+    <p class="Pp">The config file setting for this flag is
+        <code class="Cm">global-passwd =</code> <var class="Ar">&lt;true</var> |
+        <var class="Ar">false&gt;</var>.</p>
+  </dd>
+  <dt id="h"><a class="permalink" href="#h"><code class="Fl">-h</code></a></dt>
+  <dd>Show summary of command line options and exit.</dd>
+  <dt id="I"><a class="permalink" href="#I"><code class="Fl">-I</code></a>
+    <var class="Ar">IDENT</var></dt>
+  <dd>The <a class="Xr" href="syslog.3.html">syslog(3)</a> identity to use for
+      all log messages. Useful when running multiple servers. Defaults to use
+      the program name, i.e. &quot;<code class="Nm">merecat</code>&quot;.</dd>
+  <dt id="k"><a class="permalink" href="#k"><code class="Fl">-k</code></a></dt>
+  <dd>Allow expired, or not yet valid, HTTPS certificates. By default
+      <code class="Nm">merecat</code> refuses to start if a configured
+      certificate, or an intermediate in its chain file, is outside its validity
+      period. The override is intended for embedded systems without a real-time
+      clock, where the system time may not yet be set when
+      <code class="Nm">merecat</code> starts.</dd>
+  <dt id="l"><a class="permalink" href="#l"><code class="Fl">-l</code></a>
+    <var class="Ar">LEVEL</var></dt>
+  <dd>Set log level: none, err, warning, <var class="Ar">notice</var>, info,
+      debug. The default is notice.</dd>
+  <dt id="n"><a class="permalink" href="#n"><code class="Fl">-n</code></a></dt>
+  <dd>Runs <code class="Nm">merecat</code> in the foreground like a regular
+      program. Required when running in a process monitor like Finit or systemd.
+      This also enables logging of errors and warnings to stderr, which can be
+      disabled with <code class="Fl">-s</code>.</dd>
+  <dt id="p"><a class="permalink" href="#p"><code class="Fl">-p</code></a>
+    <var class="Ar">PORT</var></dt>
   <dd>Alternate TCP port number to listen on. The default is 80. The config file
-      setting for this flag is <code class="Cm" title="Cm">port =</code>
-      <var class="Ar" title="Ar">PORT</var>.</dd>
-  <dt><a class="permalink" href="#P"><code class="Fl" title="Fl" id="P">-P</code></a>
-    <var class="Ar" title="Ar">PIDFN</var></dt>
-  <dd>Optional PID file name. By default the
-      <var class="Ar" title="Ar">IDENT</var> option, or its default value, is
-      used to construct the PID file name. Usually this results in
-      <span class="Pa" title="Pa">/var/run/merecat.pid</span>. If the argument
+      setting for this flag is <code class="Cm">port =</code>
+      <var class="Ar">PORT</var>.</dd>
+  <dt id="P"><a class="permalink" href="#P"><code class="Fl">-P</code></a>
+    <var class="Ar">PIDFN</var></dt>
+  <dd>Optional PID file name. By default the <var class="Ar">IDENT</var> option,
+      or its default value, is used to construct the PID file name. Usually this
+      results in <span class="Pa">/var/run/merecat.pid</span>. If the argument
       to this option is an absolute path it will be used as-is. Otherwise the
       argument will be used as the basename for the PID file.</dd>
-  <dt><a class="permalink" href="#r"><code class="Fl" title="Fl" id="r">-r</code></a></dt>
+  <dt id="r"><a class="permalink" href="#r"><code class="Fl">-r</code></a></dt>
   <dd>Do a chroot() at initialization time, restricting file access to the
       program's current directory. The config file setting for this flag is
-      <code class="Cm" title="Cm">chroot =</code>
-      <var class="Ar" title="Ar">&lt;true</var> |
-      <var class="Ar" title="Ar">false&gt;</var>.</dd>
-  <dt><a class="permalink" href="#s"><code class="Fl" title="Fl" id="s">-s</code></a></dt>
-  <dd>Use syslog, even though running in foreground,
-      <code class="Fl" title="Fl">-n</code>.
-      <code class="Nm" title="Nm">merecat</code> uses syslog by default, this
-      option is only relevant when running in the foreground to prevent warning
-      and error messages to be printed to stderr.</dd>
-  <dt><a class="permalink" href="#S"><code class="Fl" title="Fl" id="S">-S</code></a></dt>
+      <code class="Cm">chroot =</code> <var class="Ar">&lt;true</var> |
+      <var class="Ar">false&gt;</var>.</dd>
+  <dt id="s"><a class="permalink" href="#s"><code class="Fl">-s</code></a></dt>
+  <dd>Use syslog, even though running in foreground, <code class="Fl">-n</code>.
+      <code class="Nm">merecat</code> uses syslog by default, this option is
+      only relevant when running in the foreground to prevent warning and error
+      messages to be printed to stderr.</dd>
+  <dt id="S"><a class="permalink" href="#S"><code class="Fl">-S</code></a></dt>
   <dd>Do explicit symbolic link checking. Normally, merecat does not expand any
       symbolic links in filenames. For increased security this option can be
       enabled to check that the resulting path stays within the original
       document tree. Note, that if you are using the chroot option, the symlink
       checking is unnecessary and is turned off, so the safe way to save those
       CPU cycles is to use chroot. The config file setting for this is
-      <code class="Cm" title="Cm">check-symlinks =</code>
-      <var class="Ar" title="Ar">&lt;true</var> |
-      <var class="Ar" title="Ar">false&gt;</var>.</dd>
-  <dt><a class="permalink" href="#t"><code class="Fl" title="Fl" id="t">-t</code></a>
-    <var class="Ar" title="Ar">FILE</var></dt>
+      <code class="Cm">check-symlinks =</code> <var class="Ar">&lt;true</var> |
+      <var class="Ar">false&gt;</var>.</dd>
+  <dt id="t"><a class="permalink" href="#t"><code class="Fl">-t</code></a>
+    <var class="Ar">FILE</var></dt>
   <dd>Enable throttling using this file with throttle settings. See below for
       details.</dd>
-  <dt><a class="permalink" href="#u"><code class="Fl" title="Fl" id="u">-u</code></a>
-    <var class="Ar" title="Ar">USERNAME</var></dt>
+  <dt id="u"><a class="permalink" href="#u"><code class="Fl">-u</code></a>
+    <var class="Ar">USERNAME</var></dt>
   <dd>User to drop privileges to to after initialization when started as root.
-      The default is <var class="Ar" title="Ar">nobody</var>, on some systems
-      <var class="Ar" title="Ar">www-data</var> is preferred. The config file
-      setting for this flag is <code class="Cm" title="Cm">username =</code>
-      <var class="Ar" title="Ar">USER</var>.</dd>
-  <dt><a class="permalink" href="#v"><code class="Fl" title="Fl" id="v">-v</code></a></dt>
+      The default is <var class="Ar">nobody</var>, on some systems
+      <var class="Ar">www-data</var> is preferred. The config file setting for
+      this flag is <code class="Cm">username =</code>
+      <var class="Ar">USER</var>.</dd>
+  <dt id="v"><a class="permalink" href="#v"><code class="Fl">-v</code></a></dt>
   <dd>Do el-cheapo virtual hosting. The config file setting for this flag is
-      <code class="Cm" title="Cm">virtual-host =</code>
-      <var class="Ar" title="Ar">&lt;true</var> |
-      <var class="Ar" title="Ar">false&gt;</var>.</dd>
-  <dt><a class="permalink" href="#V"><code class="Fl" title="Fl" id="V">-V</code></a></dt>
+      <code class="Cm">virtual-host =</code> <var class="Ar">&lt;true</var> |
+      <var class="Ar">false&gt;</var>.</dd>
+  <dt id="V"><a class="permalink" href="#V"><code class="Fl">-V</code></a></dt>
   <dd>Shows the current version info.</dd>
-  <dt><var class="Ar" title="Ar">WEBDIR</var></dt>
+  <dt><var class="Ar">WEBDIR</var></dt>
   <dd>This optional argument is provided as a convenience &#x2014; by default
-      <code class="Nm" title="Nm">merecat</code> serves files from the current
-      directory. The config file setting for this is
-      <code class="Cm" title="Cm">directory =</code>
-      <var class="Ar" title="Ar">DIR</var>.</dd>
-  <dt><var class="Ar" title="Ar">HOSTNAME</var></dt>
+      <code class="Nm">merecat</code> serves files from the current directory.
+      The config file setting for this is <code class="Cm">directory =</code>
+      <var class="Ar">DIR</var>.</dd>
+  <dt><var class="Ar">HOSTNAME</var></dt>
   <dd>A second optional command line argument can be given to specify the
       hostname to bind to, for multihoming. The default is to bind to all
       hostnames supported on the local machine. See below for details. The
-      config file setting for this flag is <code class="Cm" title="Cm">hostname
-      =</code> <var class="Ar" title="Ar">HOSTNAME</var>.</dd>
+      config file setting for this flag is <code class="Cm">hostname =</code>
+      <var class="Ar">HOSTNAME</var>.</dd>
 </dl>
-<h1 class="Sh" title="Sh" id="CHROOT"><a class="permalink" href="#CHROOT">CHROOT</a></h1>
-chroot() is a system call that restricts the program's view of the filesystem to
-  the current directory and directories below it. It becomes impossible for
-  remote users to access any file outside of the initial directory. The
-  restriction is inherited by child processes, so CGI programs get it too. This
-  is a very strong security measure, and is recommended. The only downside is
-  that only root can call chroot(), so this means the program must be started as
-  root. However, the last thing it does during initialization is to give up root
-  access by becoming another user, so this is safe.
-<div class="Pp"></div>
-The program can also be compile-time configured to always do a chroot(), without
-  needing the -r flag.
-<div class="Pp"></div>
-Note that with some other web servers, such as NCSA httpd, setting up a
-  directory tree for use with chroot() is complicated, involving creating a
-  bunch of special directories and copying in various files. With merecat it's a
-  lot easier, all you have to do is make sure any shells, utilities, and config
-  files used by your CGI programs and scripts are available. If you have CGI
-  disabled, or if you make a policy that all CGI programs must be written in a
-  compiled language such as C and statically linked, then you probably don't
-  have to do any setup at all.
-<div class="Pp"></div>
-However, one thing you should do is tell syslogd about the chroot tree, so that
-  merecat can still generate syslog messages. Check your system's syslogd man
-  page for how to do this. In FreeBSD you would put something like this in
-  <span class="Pa" title="Pa">/etc/rc.conf</span>:
-<div class="Pp"></div>
-<div class="Bd">
-<pre class="Li">
-
-    syslogd_flags=&quot;-l /usr/local/www/data/dev/log&quot; 
+</section>
+<section class="Sh">
+<h1 class="Sh" id="CHROOT"><a class="permalink" href="#CHROOT">CHROOT</a></h1>
+<p class="Pp">chroot() is a system call that restricts the program's view of the
+    filesystem to the current directory and directories below it. It becomes
+    impossible for remote users to access any file outside of the initial
+    directory. The restriction is inherited by child processes, so CGI programs
+    get it too. This is a very strong security measure, and is recommended. The
+    only downside is that only root can call chroot(), so this means the program
+    must be started as root. However, the last thing it does during
+    initialization is to give up root access by becoming another user, so this
+    is safe.</p>
+<p class="Pp">The program can also be compile-time configured to always do a
+    chroot(), without needing the -r flag.</p>
+<p class="Pp">Note that with some other web servers, such as NCSA httpd, setting
+    up a directory tree for use with chroot() is complicated, involving creating
+    a bunch of special directories and copying in various files. With merecat
+    it's a lot easier, all you have to do is make sure any shells, utilities,
+    and config files used by your CGI programs and scripts are available. If you
+    have CGI disabled, or if you make a policy that all CGI programs must be
+    written in a compiled language such as C and statically linked, then you
+    probably don't have to do any setup at all.</p>
+<p class="Pp">However, one thing you should do is tell syslogd about the chroot
+    tree, so that merecat can still generate syslog messages. Check your
+    system's syslogd man page for how to do this. In FreeBSD you would put
+    something like this in <span class="Pa">/etc/rc.conf</span>:</p>
+<div class="Bd Pp">
+<pre>
+    syslogd_flags=&quot;-l /usr/local/www/data/dev/log&quot;
 
 </pre>
 </div>
@@ -247,433 +298,419 @@ Substitute in your own chroot tree's pathname, of course. Don't worry about
   creating the log socket, syslogd wants to do that itself. (You may need to
   create the dev directory.) In Linux the flag is -a instead of -l, and there
   may be other differences.
-<h1 class="Sh" title="Sh" id="CGI"><a class="permalink" href="#CGI">CGI</a></h1>
-Merecat httpd supports the CGI 1.1 spec.,
-  <a class="Lk" title="Lk" href="https://tools.ietf.org/html/rfc3875">https://tools.ietf.org/html/rfc3875</a>.
-<div class="Pp"></div>
-In order for a CGI program to be allowed to run, its name must match the pattern
-  specified either at compile time, on the command line, or in the config file.
-  This is a simple shell-style filename pattern. Use * to match any string not
-  including a slash, or ** to match any string including slashes, or ? to match
-  any single character. Multiple patterns separated by | can also be used. The
-  patterns get checked against the filename part of the incoming URL. Remember
-  to quote any wildcard characters so that the shell doesn't mess with them.
-<div class="Pp"></div>
-Restricting CGI programs to a single directory lets the site admin review them
-  for security holes, and is strongly recommended. If there are individual users
-  that you trust, you can enable their directories too using the pipe syntax,
-  e.g. &quot;|/jef/**&quot;.
-<div class="Pp"></div>
-To disable CGI as a security measure, either disable the default
-  <code class="Cm" title="Cm">CGI_PATTERN</code> in
-  <span class="Pa" title="Pa">merecat.h</span>, or set the configuration file
-  option to the empty string, like this: <code class="Cm" title="Cm">cgi-pattern
-  =</code> &#x201C;&#x201D;
-<div class="Pp"></div>
-Note: the current working directory when a CGI program gets run is the directory
-  that the CGI program lives in. This isn't in the CGI 1.1 spec, but it's what
-  most other HTTP servers do.
-<div class="Pp"></div>
-Relevant <span class="Pa" title="Pa">merecat.h</span> defines:
-  <code class="Cm" title="Cm">CGI_PATTERN, CGI_TIMELIMIT, CGI_NICE, CGI_PATH,
-  CGI_LD_LIBRARY_PATH, CGIBINDIR</code>.
-<h1 class="Sh" title="Sh" id="BASIC_AUTHENTICATION"><a class="permalink" href="#BASIC_AUTHENTICATION">BASIC
+</section>
+<section class="Sh">
+<h1 class="Sh" id="CGI"><a class="permalink" href="#CGI">CGI</a></h1>
+<p class="Pp">Merecat httpd supports the CGI 1.1 spec.,
+    <a class="Lk" href="https://www.rfc-editor.org/rfc/rfc3875">https://www.rfc-editor.org/rfc/rfc3875</a>.</p>
+<p class="Pp">In order for a CGI program to be allowed to run, its name must
+    match the pattern specified either at compile time, on the command line, or
+    in the config file. This is a simple shell-style filename pattern. Use * to
+    match any string not including a slash, or ** to match any string including
+    slashes, or ? to match any single character. Multiple patterns separated by
+    | can also be used. The patterns get checked against the filename part of
+    the incoming URL. Remember to quote any wildcard characters so that the
+    shell doesn't mess with them.</p>
+<p class="Pp">Restricting CGI programs to a single directory lets the site admin
+    review them for security holes, and is strongly recommended. If there are
+    individual users that you trust, you can enable their directories too using
+    the pipe syntax, e.g. &quot;|/jef/**&quot;.</p>
+<p class="Pp">With a configuration file, CGI is disabled until the
+    <code class="Cm">cgi</code> section sets <code class="Cm">enabled =
+    true</code>, see
+    <a class="Xr" href="merecat.conf.5.html">merecat.conf(5)</a>. Without one,
+    i.e., when started with only command line options, CGI is disabled unless
+    enabled with <code class="Fl">-c</code>.</p>
+<p class="Pp">The number of CGI programs that may run at the same time is
+    limited, by default to 50. When the limit is reached new CGI requests get a
+    &quot;503 Service Unavailable&quot;. A CGI program that runs for longer than
+    90 seconds is killed.</p>
+<p class="Pp">Note: the current working directory when a CGI program gets run is
+    the directory that the CGI program lives in. This isn't in the CGI 1.1 spec,
+    but it's what most other HTTP servers do.</p>
+<p class="Pp">Relevant <span class="Pa">merecat.h</span> defines:
+    <code class="Cm">CGI_PATTERN, CGI_TIMELIMIT, CGI_NICE, CGI_PATH,
+    CGI_LD_LIBRARY_PATH, CGIBINDIR</code>.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="BASIC_AUTHENTICATION"><a class="permalink" href="#BASIC_AUTHENTICATION">BASIC
   AUTHENTICATION</a></h1>
-Basic authentication is available as an option at compile time. See the included
-  configure script for details. When enabled, it uses a password file in the
-  directory to be protected, called <span class="Pa" title="Pa">.htpasswd</span>
-  by default. This file is formatted as the familiar colon-separated
-  username/encrypted-password pair, records delimited by newlines. The utility
-  program <a class="Xr" title="Xr">htpasswd(1)</a> is included to help create
-  and modify <span class="Pa" title="Pa">.htpasswd</span> files.
-<div class="Pp"></div>
-<code class="Nm" title="Nm">merecat</code> can use a global
-  <span class="Pa" title="Pa">.htpasswd</span> file if started with the
-  <code class="Fl" title="Fl">-g</code> switch, or you can rely on a per
-  directory file which also protects subdirectories.
-<div class="Pp"></div>
-Relevant <span class="Pa" title="Pa">merecat.h</span> define:
-  <code class="Cm" title="Cm">AUTH_FILE</code>
-<h1 class="Sh" title="Sh" id="ACCESS_RESTRICTION"><a class="permalink" href="#ACCESS_RESTRICTION">ACCESS
+<p class="Pp">Basic authentication is available as an option at compile time.
+    See the included configure script for details. When enabled, it uses a
+    password file in the directory to be protected, called
+    <span class="Pa">.htpasswd</span> by default. This file is formatted as the
+    familiar colon-separated username/encrypted-password pair, records delimited
+    by newlines. The utility program
+    <a class="Xr" href="htpasswd.1.html">htpasswd(1)</a> is included to help
+    create and modify <span class="Pa">.htpasswd</span> files.</p>
+<p class="Pp"><code class="Nm">merecat</code> can use a global
+    <span class="Pa">.htpasswd</span> file if started with the
+    <code class="Fl">-g</code> switch, or you can rely on a per directory file
+    which also protects subdirectories.</p>
+<p class="Pp">Relevant <span class="Pa">merecat.h</span> define:
+    <code class="Cm">AUTH_FILE</code></p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="ACCESS_RESTRICTION"><a class="permalink" href="#ACCESS_RESTRICTION">ACCESS
   RESTRICTION</a></h1>
-Access restriction is available as an option at compile time. If enabled, it
-  uses an access file in the directory to be protected, called
-  <span class="Pa" title="Pa">.htaccess</span> by default. This file consists of
-  a rule and a host address or a network range per line. Valid rules are:
+<p class="Pp">Access restriction is available as an option at compile time. If
+    enabled, it uses an access file in the directory to be protected, called
+    <span class="Pa">.htaccess</span> by default. This file consists of a rule
+    and a host address or a network range per line. Valid rules are:</p>
 <dl class="Bl-tag">
-  <dt><a class="permalink" href="#allow_from"><code class="Cm" title="Cm" id="allow_from">allow
+  <dt id="allow"><a class="permalink" href="#allow"><code class="Cm">allow
     from</code></a></dt>
   <dd>The following host address or network range is allowed to access the
       requested directory and its files.</dd>
-  <dt><a class="permalink" href="#deny_from"><code class="Cm" title="Cm" id="deny_from">deny
+  <dt id="deny"><a class="permalink" href="#deny"><code class="Cm">deny
     from</code></a></dt>
   <dd>The following host address or network range is not allowed to access the
       requested directory and its files.</dd>
 </dl>
-<div class="Pp"></div>
-There are three ways to specify a valid host address or network range:
+<p class="Pp">There are three ways to specify a valid host address or network
+    range:</p>
 <dl class="Bl-tag">
-  <dt><a class="permalink" href="#IPv4_host_address"><code class="Cm" title="Cm" id="IPv4_host_address">IPv4
-    host address</code></a>,</dt>
+  <dt id="IPv4"><a class="permalink" href="#IPv4"><code class="Cm">IPv4 host
+    address</code></a>,</dt>
   <dd>e.g. 10.2.3.4</dd>
-  <dt><a class="permalink" href="#IPv4_network_with_subnet_mask"><code class="Cm" title="Cm" id="IPv4_network_with_subnet_mask">IPv4
+  <dt id="IPv4~2"><a class="permalink" href="#IPv4~2"><code class="Cm">IPv4
     network with subnet mask</code></a>,</dt>
   <dd>e.g. 10.0.0.0/255.255.0.0</dd>
-  <dt><a class="permalink" href="#IPv4_network_using_CIDR_notation"><code class="Cm" title="Cm" id="IPv4_network_using_CIDR_notation">IPv4
+  <dt id="IPv4~3"><a class="permalink" href="#IPv4~3"><code class="Cm">IPv4
     network using CIDR notation</code></a>,</dt>
   <dd>e.g. 10.0.0.0/16</dd>
 </dl>
-<div class="Pp"></div>
-<code class="Nm" title="Nm">merecat</code> can use a global
-  <span class="Pa" title="Pa">.htaccess</span> file if started with the
-  <code class="Fl" title="Fl">-g</code> switch, or you can rely on a per
-  directory file which also protects subdirectories.
-<div class="Pp"></div>
-Note that rules are processed in the same order as they are listed in the access
-  file and that the first rule which matches the client's address is applied
-  (there is no order clause).
-<div class="Pp"></div>
-So if there is no allow from 0.0.0.0/0 at the end of the file the default action
-  is to deny access.
-<div class="Pp"></div>
-Relevant <span class="Pa" title="Pa">merecat.h</span> define:
-  <code class="Cm" title="Cm">ACCESS_FILE</code>
-<h1 class="Sh" title="Sh" id="THROTTLING"><a class="permalink" href="#THROTTLING">THROTTLING</a></h1>
-The throttle file lets you set maximum byte rates on URLs or URL groups. You can
-  optionally set a minimum rate too. The format of the throttle file is very
-  simple. A # starts a comment, and the rest of the line is ignored. Blank lines
-  are ignored. The rest of the lines should consist of a pattern, whitespace,
-  and a number. The pattern is a simple shell-style filename pattern, using
-  ?/**/*, or multiple such patterns separated by |.
-<div class="Pp"></div>
-The numbers in the file are byte rates, specified in units of bytes per second.
-  For comparison, a v.90 modem gives about 5000 B/s depending on compression, a
-  double-B-channel ISDN line about 12800 B/s, and a T1 line is about 150000 B/s.
-  If you want to set a minimum rate as well, use number-number.
-<div class="Pp"></div>
-Example:
-<div class="Pp"></div>
-<div class="Bd">
-<pre class="Li">
-  # throttle file for www.acme.com 
- 
-  **              2000-100000  # limit total web usage to 2/3 of our T1, 
-                               # but never go below 2000 B/s 
-  **.jpg|**.gif   50000   # limit images to 1/3 of our T1 
-  **.mpg          20000   # and movies to even less 
-  jef/**          20000   # jef's pages are too popular
-</pre>
+<p class="Pp"><code class="Nm">merecat</code> can use a global
+    <span class="Pa">.htaccess</span> file if started with the
+    <code class="Fl">-g</code> switch, or you can rely on a per directory file
+    which also protects subdirectories.</p>
+<p class="Pp">Note that rules are processed in the same order as they are listed
+    in the access file and that the first rule which matches the client's
+    address is applied (there is no order clause).</p>
+<p class="Pp">So if there is no allow from 0.0.0.0/0 at the end of the file the
+    default action is to deny access.</p>
+<p class="Pp">Relevant <span class="Pa">merecat.h</span> define:
+    <code class="Cm">ACCESS_FILE</code></p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="THROTTLING"><a class="permalink" href="#THROTTLING">THROTTLING</a></h1>
+<p class="Pp">The throttle file lets you set maximum byte rates on URLs or URL
+    groups. You can optionally set a minimum rate too. The format of the
+    throttle file is very simple. A # starts a comment, and the rest of the line
+    is ignored. Blank lines are ignored. The rest of the lines should consist of
+    a pattern, whitespace, and a number. The pattern is a simple shell-style
+    filename pattern, using ?/**/*, or multiple such patterns separated by
+  |.</p>
+<p class="Pp">The numbers in the file are byte rates, specified in units of
+    bytes per second. For comparison, a v.90 modem gives about 5000 B/s
+    depending on compression, a double-B-channel ISDN line about 12800 B/s, and
+    a T1 line is about 150000 B/s. If you want to set a minimum rate as well,
+    use number-number.</p>
+<p class="Pp">Example:</p>
+<div class="Bd Pp">
+<pre>  # throttle file for www.acme.com
+
+  **              2000-100000  # limit total web usage to 2/3 of our T1,
+                               # but never go below 2000 B/s
+  **.jpg|**.gif   50000   # limit images to 1/3 of our T1
+  **.mpg          20000   # and movies to even less
+  jef/**          20000   # jef's pages are too popular</pre>
 </div>
-<div class="Pp"></div>
-Throttling is implemented by checking each incoming URL filename against all of
-  the patterns in the throttle file. The server accumulates statistics on how
-  much bandwidth each pattern has accounted for recently (via a rolling
-  average). If a URL matches a pattern that has been exceeding its specified
-  limit, then the data returned is actually slowed down, with pauses between
-  each block. If that's not possible (e.g. for CGI programs) or if the bandwidth
-  has gotten way larger than the limit, then the server returns a special code
-  saying &#x201C;try again later&#x201D;.
-<div class="Pp"></div>
-The minimum rates are implemented similarly. If too many people are trying to
-  fetch something at the same time, throttling may slow down each connection so
-  much that it's not really useable. Furthermore, all those slow connections
-  clog up the server, using up file handles and connection slots. Setting a
-  minimum rate says that past a certain point you should not even bother
-  &#x2014; the server returns the &#x201C;try again later&#x201D; code and the
-  connection is not even started.
-<div class="Pp"></div>
-There is no provision for setting a maximum connections/second throttle, because
-  throttling a request uses as much CPU as handling it, so there would be no
-  point. There is also no provision for throttling the number of simultaneous
-  connections on a per-URL basis. However you can control the overall number of
-  connections for the whole server very simply, by setting the operating
-  system's per-process file descriptor limit before starting merecat. Be sure to
-  set the hard limit, not the soft limit.
-<h1 class="Sh" title="Sh" id="MULTIHOMING"><a class="permalink" href="#MULTIHOMING">MULTIHOMING</a></h1>
-Multihoming means using one machine to serve multiple hostnames. For instance,
-  if you're an internet provider and you want to let all of your customers have
-  customized web addresses, you might have www.joe.acme.com, www.jane.acme.com,
-  and your own www.acme.com, all running on the same physical hardware. This
-  feature is also known as virtual hosts. There are three steps to setting this
-  up.
-<div class="Pp"></div>
-One, make DNS entries for all of the hostnames. The current way to do this,
-  allowed by HTTP/1.1, is to use CNAME aliases, like so:
-<div class="Pp"></div>
-<div class="Bd">
-<pre class="Li">
-  www.acme.com IN A 192.100.66.1 
-  www.joe.acme.com IN CNAME www.acme.com 
-  www.jane.acme.com IN CNAME www.acme.com
-</pre>
+<p class="Pp">Throttling is implemented by checking each incoming URL filename
+    against all of the patterns in the throttle file. The server accumulates
+    statistics on how much bandwidth each pattern has accounted for recently
+    (via a rolling average). If a URL matches a pattern that has been exceeding
+    its specified limit, then the data returned is actually slowed down, with
+    pauses between each block. If that's not possible (e.g. for CGI programs) or
+    if the bandwidth has gotten way larger than the limit, then the server
+    returns a special code saying &quot;try again later&quot;.</p>
+<p class="Pp">The minimum rates are implemented similarly. If too many people
+    are trying to fetch something at the same time, throttling may slow down
+    each connection so much that it's not really useable. Furthermore, all those
+    slow connections clog up the server, using up file handles and connection
+    slots. Setting a minimum rate says that past a certain point you should not
+    even bother &#x2014; the server returns the &quot;try again later&quot; code
+    and the connection is not even started.</p>
+<p class="Pp">There is no provision for setting a maximum connections/second
+    throttle, because throttling a request uses as much CPU as handling it, so
+    there would be no point. There is also no provision for throttling the
+    number of simultaneous connections on a per-URL basis. However you can
+    control the overall number of connections for the whole server with the
+    <code class="Cm">max-connections</code> setting, see
+    <a class="Xr" href="merecat.conf.5.html">merecat.conf(5)</a>.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="MULTIHOMING"><a class="permalink" href="#MULTIHOMING">MULTIHOMING</a></h1>
+<p class="Pp">Multihoming means using one machine to serve multiple hostnames.
+    For instance, if you're an internet provider and you want to let all of your
+    customers have customized web addresses, you might have www.joe.acme.com,
+    www.jane.acme.com, and your own www.acme.com, all running on the same
+    physical hardware. This feature is also known as virtual hosts. There are
+    three steps to setting this up.</p>
+<p class="Pp">One, make DNS entries for all of the hostnames. The current way to
+    do this, allowed by HTTP/1.1, is to use CNAME aliases, like so:</p>
+<div class="Bd Pp">
+<pre>  www.acme.com IN A 192.100.66.1
+  www.joe.acme.com IN CNAME www.acme.com
+  www.jane.acme.com IN CNAME www.acme.com</pre>
 </div>
-<div class="Pp"></div>
-However, this is incompatible with older HTTP/1.0 browsers. If you want to stay
-  compatible, there is a different way - use A records instead, each with a
-  different IP address, like so:
-<div class="Pp"></div>
-<div class="Bd">
-<pre class="Li">
-  www.acme.com IN A 192.100.66.1 
-  www.joe.acme.com IN A 192.100.66.200 
-  www.jane.acme.com IN A 192.100.66.201
-</pre>
+<p class="Pp">However, this is incompatible with older HTTP/1.0 browsers. If you
+    want to stay compatible, there is a different way - use A records instead,
+    each with a different IP address, like so:</p>
+<div class="Bd Pp">
+<pre>  www.acme.com IN A 192.100.66.1
+  www.joe.acme.com IN A 192.100.66.200
+  www.jane.acme.com IN A 192.100.66.201</pre>
 </div>
-<div class="Pp"></div>
-This is bad because it uses extra IP addresses, a somewhat scarce resource. But
-  if you want people with older browsers to be able to visit your sites, you
-  still have to do it this way.
-<div class="Pp"></div>
-Step two. If you're using the modern CNAME method of multihoming, then you can
-  skip this step. Otherwise, using the older multiple-IP-address method you must
-  set up IP aliases or multiple interfaces for the extra addresses. You can use
-  ifconfig(8)'s alias command to tell the machine to answer to all of the
-  different IP addresses. Example:
-<div class="Pp"></div>
-<div class="Bd">
-<pre class="Li">
-  ifconfig le0 www.acme.com 
-  ifconfig le0 www.joe.acme.com alias 
-  ifconfig le0 www.jane.acme.com alias
-</pre>
+<p class="Pp">This is bad because it uses extra IP addresses, a somewhat scarce
+    resource. But if you want people with older browsers to be able to visit
+    your sites, you still have to do it this way.</p>
+<p class="Pp">Step two. If you're using the modern CNAME method of multihoming,
+    then you can skip this step. Otherwise, using the older multiple-IP-address
+    method you must set up IP aliases or multiple interfaces for the extra
+    addresses. You can use ifconfig(8)'s alias command to tell the machine to
+    answer to all of the different IP addresses. Example:</p>
+<div class="Bd Pp">
+<pre>  ifconfig le0 www.acme.com
+  ifconfig le0 www.joe.acme.com alias
+  ifconfig le0 www.jane.acme.com alias</pre>
 </div>
-<div class="Pp"></div>
-If your OS's version of ifconfig doesn't have an alias command, you're probably
-  out of luck (but see
-  <a class="Lk" title="Lk" href="http://www.acme.com/software/thttpd/notes.html">http://www.acme.com/software/thttpd/notes.html</a>
-  for more info).
-<div class="Pp"></div>
-Third and last, you must set up merecat to handle the multiple hosts. The
-  easiest way is with the <code class="Fl" title="Fl">-v</code> flag. This works
-  with either CNAME multihosting or multiple-IP multihosting. What it does is
-  send each incoming request to a subdirectory based on the hostname it's
-  intended for. All you have to do in order to set things up is to create those
-  subdirectories in the directory where merecat will run. With the example
-  above, you'd do like so:
-<div class="Pp"></div>
-<div class="Bd">
-<pre class="Li">
-  mkdir www.acme.com www.joe.acme.com www.jane.acme.com
-</pre>
+<p class="Pp">If your OS's version of ifconfig doesn't have an alias command,
+    you're probably out of luck (but see
+    <a class="Lk" href="https://www.acme.com/software/thttpd/notes.html">https://www.acme.com/software/thttpd/notes.html</a>
+    for more info).</p>
+<p class="Pp">Third and last, you must set up merecat to handle the multiple
+    hosts. The easiest way is with the <code class="Fl">-v</code> flag. This
+    works with either CNAME multihosting or multiple-IP multihosting. What it
+    does is send each incoming request to a subdirectory based on the hostname
+    it's intended for. All you have to do in order to set things up is to create
+    those subdirectories in the directory where merecat will run. With the
+    example above, you'd do like so:</p>
+<div class="Bd Pp">
+<pre>  mkdir www.acme.com www.joe.acme.com www.jane.acme.com</pre>
 </div>
-<div class="Pp"></div>
-If you're using old-style multiple-IP multihosting, you should also create
-  symbolic links from the numeric addresses to the names, like so:
-<div class="Pp"></div>
-<div class="Bd">
-<pre class="Li">
-  ln -s www.acme.com 192.100.66.1 
-  ln -s www.joe.acme.com 192.100.66.200 
-  ln -s www.jane.acme.com 192.100.66.201
-</pre>
+<p class="Pp">If you're using old-style multiple-IP multihosting, you should
+    also create symbolic links from the numeric addresses to the names, like
+  so:</p>
+<div class="Bd Pp">
+<pre>  ln -s www.acme.com 192.100.66.1
+  ln -s www.joe.acme.com 192.100.66.200
+  ln -s www.jane.acme.com 192.100.66.201</pre>
 </div>
-<div class="Pp"></div>
-This lets the older HTTP/1.0 browsers find the right subdirectory.
-<div class="Pp"></div>
-There is an optional alternate step three if you're using multiple-IP
-  multihosting: run a separate merecat process for each hostname This gives you
-  more flexibility, since you can run each of these processes in separate
-  directories, with different throttle files, etc. Example:
-<div class="Pp"></div>
-<div class="Bd">
-<pre class="Li">
-  merecat -r         /usr/www      www.acme.com 
-  merecat -r -u joe  /usr/www/joe  www.joe.acme.com 
-  merecat -r -u jane /usr/www/jane www.jane.acme.com
-</pre>
+<p class="Pp">This lets the older HTTP/1.0 browsers find the right
+  subdirectory.</p>
+<p class="Pp">There is an optional alternate step three if you're using
+    multiple-IP multihosting: run a separate merecat process for each hostname
+    This gives you more flexibility, since you can run each of these processes
+    in separate directories, with different throttle files, etc. Example:</p>
+<div class="Bd Pp">
+<pre>  merecat -r         /usr/www      www.acme.com
+  merecat -r -u joe  /usr/www/joe  www.joe.acme.com
+  merecat -r -u jane /usr/www/jane www.jane.acme.com</pre>
 </div>
-<div class="Pp"></div>
-Remember, this multiple-process method does not work with CNAME multihosting
-  &#x2014; for that, you must use a single merecat process with the
-  <code class="Fl" title="Fl">-v</code> flag.
-<h1 class="Sh" title="Sh" id="CUSTOM_ERRORS"><a class="permalink" href="#CUSTOM_ERRORS">CUSTOM
+<p class="Pp">Remember, this multiple-process method does not work with CNAME
+    multihosting &#x2014; for that, you must use a single merecat process with
+    the <code class="Fl">-v</code> flag.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="CUSTOM_ERRORS"><a class="permalink" href="#CUSTOM_ERRORS">CUSTOM
   ERRORS</a></h1>
-merecat lets you define your own custom error pages for the various HTTP errors.
-  There is a separate file for each error number, all stored in one special
-  directory. The directory name is <span class="Pa" title="Pa">errors/</span>,
-  at the top of the web directory tree. The error files should be named
-  <span class="Pa" title="Pa">errNNN.html</span>, where NNN is the error number.
-  So for example, to make a custom error page for the authentication failure
-  error, which is number 401, you would put your HTML into the file
-  <span class="Pa" title="Pa">errors/err401.html</span>. If no custom error file
-  is found for a given error number, then the usual built-in error page is
-  generated.
-<div class="Pp"></div>
-In a virtual hosts setup you can also have different custom error pages for each
-  host. In this case you put another <span class="Pa" title="Pa">errors/</span>
-  directory in the top of that virtual host's web tree.
-  <code class="Nm" title="Nm">merecat</code> will look first in the virtual host
-  errors directory, and then in the server-wide errors directory, and if neither
-  of those has an appropriate error file then it will generate the built-in
-  error.
-<h1 class="Sh" title="Sh" id="NON_LOCAL_REFERERS"><a class="permalink" href="#NON_LOCAL_REFERERS">NON-LOCAL
+<p class="Pp">merecat lets you define your own custom error pages for the
+    various HTTP errors. There is a separate file for each error number, all
+    stored in one special directory. The directory name is
+    <span class="Pa">errors/</span>, at the top of the web directory tree. The
+    error files should be named <span class="Pa">errNNN.html</span>, where NNN
+    is the error number. So for example, to make a custom error page for the
+    authentication failure error, which is number 401, you would put your HTML
+    into the file <span class="Pa">errors/err401.html</span>. If no custom error
+    file is found for a given error number, then the usual built-in error page
+    is generated.</p>
+<p class="Pp">In a virtual hosts setup you can also have different custom error
+    pages for each host. In this case you put another
+    <span class="Pa">errors/</span> directory in the top of that virtual host's
+    web tree. <code class="Nm">merecat</code> will look first in the virtual
+    host errors directory, and then in the server-wide errors directory, and if
+    neither of those has an appropriate error file then it will generate the
+    built-in error.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="NON-LOCAL_REFERERS"><a class="permalink" href="#NON-LOCAL_REFERERS">NON-LOCAL
   REFERERS</a></h1>
-Sometimes another site on the net will embed your image files in their HTML
-  files, which basically means they're stealing your bandwidth. You can prevent
-  them from doing this by using non-local referer filtering. With this option,
-  certain files can only be fetched via a local referer. The files have to be
-  referenced by a local web page. If a web page on some other site references
-  the files, that fetch will be blocked. There are three config file variables
-  for this feature:
+<p class="Pp">Sometimes another site on the net will embed your image files in
+    their HTML files, which basically means they're stealing your bandwidth. You
+    can prevent them from doing this by using non-local referer filtering. With
+    this option, certain files can only be fetched via a local referer. The
+    files have to be referenced by a local web page. If a web page on some other
+    site references the files, that fetch will be blocked. There are three
+    config file variables for this feature:</p>
 <dl class="Bl-tag">
-  <dt><a class="permalink" href="#url-pattern_="><code class="Cm" title="Cm" id="url-pattern_=">url-pattern
+  <dt id="url-pattern"><a class="permalink" href="#url-pattern"><code class="Cm">url-pattern
     =</code></a>
-    &#x201C;<var class="Ar" title="Ar">**.jpg|**.gif|**.au|**.wav</var>&#x201D;</dt>
+    &quot;<var class="Ar">**.jpg|**.gif|**.au|**.wav</var>&quot;</dt>
   <dd>A wildcard pattern for the URLs that should require a local referer. This
       is typically just image files, sound files, and so on. For example:
-    <div class="Pp"></div>
-    <div class="Bd">
-    <pre class="Li">
-  urlpat = &quot;**.jpg|**.gif|**.au|**.wav&quot;
-    </pre>
+    <div class="Bd Pp">
+    <pre>  url-pattern = &quot;**.jpg|**.gif|**.au|**.wav&quot;</pre>
     </div>
-    <div class="Pp"></div>
-    For most sites, that one setting is all you need to enable referer
-      filtering.</dd>
-  <dt><a class="permalink" href="#check-referer_="><code class="Cm" title="Cm" id="check-referer_=">check-referer
-    =</code></a> <var class="Ar" title="Ar">&lt;true</var> |
-    <var class="Ar" title="Ar">false&gt;</var></dt>
+    <p class="Pp">For most sites, that one setting is all you need to enable
+        referer filtering.</p>
+  </dd>
+  <dt id="check-referer"><a class="permalink" href="#check-referer"><code class="Cm">check-referer
+    =</code></a> <var class="Ar">&lt;true</var> |
+    <var class="Ar">false&gt;</var></dt>
   <dd>By default, requests with no referer at all, or a null referer, or a
       referer with no apparent hostname, are allowed. With this variable set,
       such requests are disallowed.</dd>
-  <dt><a class="permalink" href="#local-pattern_="><code class="Cm" title="Cm" id="local-pattern_=">local-pattern
-    =</code></a> &#x201C;<var class="Ar" title="Ar">PATTERN</var>&#x201D;</dt>
+  <dt id="local-pattern"><a class="permalink" href="#local-pattern"><code class="Cm">local-pattern
+    =</code></a> &quot;<var class="Ar">PATTERN</var>&quot;</dt>
   <dd>A wildcard pattern that specifies the local host or hosts. This is used to
       determine if the host in the referer is local or not. If not specified it
       defaults to the actual local hostname.</dd>
 </dl>
-<h1 class="Sh" title="Sh" id="SYMLINKS"><a class="permalink" href="#SYMLINKS">SYMLINKS</a></h1>
-<code class="Nm" title="Nm">merecat</code> is very picky about symbolic links.
-  Before delivering any file, it first checks each element in the path to see if
-  it is a symbolic link, and expands them all out to get the final actual
-  filename.
-<div class="Pp"></div>
-Along the way it checks for things like links with &#x201C;..&#x201D; that go
-  above the server's directory, and absolute symlinks (ones that start with a
-  /). These are prohibited as security holes, so the server returns an error
-  page for them.
-<div class="Pp"></div>
-This means you cannot set up your web directory with a bunch of symlinks
-  pointing to individual users' home web directories. Instead you do it the
-  other way around &#x2014; the user web directories are real subdirectories of
-  the main web directory, and in each user's home directory there is a symlink
-  pointing to their actual web directory.
-<div class="Pp"></div>
-The CGI pattern is also affected &#x2014; it gets matched against the
-  fully-expanded filename. So, if you have a single CGI directory but then put a
-  symbolic link in it pointing somewhere else, that will not work. The CGI
-  program will be treated as a regular file and returned to the client, instead
-  of getting run. This could be confusing.
-<h1 class="Sh" title="Sh" id="PERMISSIONS"><a class="permalink" href="#PERMISSIONS">PERMISSIONS</a></h1>
-<code class="Nm" title="Nm">merecat</code> is also picky about file permissions.
-  It wants data files (HTML, images) to be world readable. Readable by the group
-  that the merecat process runs as is not enough &#x2014;
-  <code class="Nm" title="Nm">merecat</code> checks explicitly for the
-  world-readable bit. This is so that no one ever gets surprised by a file
-  that's not set world-readable and yet somehow is readable by the HTTP server
-  and therefore the *whole* world.
-<div class="Pp"></div>
-The same logic applies to directories. As with the standard UNIX
-  <code class="Cm" title="Cm">ls</code> program,
-  <code class="Nm" title="Nm">merecat</code> will only let you look at the
-  contents of a directory if its read bit is on; but as with data files, this
-  must be the world-read bit, not just the group-read bit.
-<div class="Pp"></div>
-<code class="Nm" title="Nm">merecat</code> also wants the execute bit to be
-  *off* for data files. A file that is marked executable but doesn't match the
-  CGI pattern might be a script or program that got accidentally left in the
-  wrong directory. Allowing people to fetch the contents of the file might be a
-  security breach, so this is prohibited. Of course if an executable file *does*
-  match the CGI pattern, then it just gets run as a CGI.
-<div class="Pp"></div>
-In summary, data files should be mode 644 (rw-r--r--), directories should be 755
-  (rwxr-xr-x) if you want to allow indexing and 711 (rwx--x--x) to disallow it,
-  and CGI programs should be mode 755 (rwxr-xr-x) or 711 (rwx--x--x).
-<h1 class="Sh" title="Sh" id="LOGS"><a class="permalink" href="#LOGS">LOGS</a></h1>
-<code class="Nm" title="Nm">merecat</code> does all of its logging via
-  <a class="Xr" title="Xr">syslog(3)</a>. All log messages are prepended with
-  the program name, unless the command line option
-  <code class="Fl" title="Fl">-I</code> <var class="Ar" title="Ar">IDENT</var>
-  is used. The facility defaults to <var class="Ar" title="Ar">LOG_DAEMON</var>.
-  Aside from error messages, there are only a few log entry types of interest,
-  all fairly similar to CERN Common Log Format:
-<div class="Pp"></div>
-<div class="Bd">
-<pre class="Li">
-  Aug  6 15:40:34 acme merecat[583]: 165.113.207.103 - - &quot;GET /file&quot; 200 357 
-  Aug  6 15:40:43 acme merecat[583]: 165.113.207.103 - - &quot;HEAD /file&quot; 200 0 
-  Aug  6 15:41:16 acme merecat[583]: referer http://www.acme.com/ -&gt; /dir 
-  Aug  6 15:41:16 acme merecat[583]: user-agent Mozilla/1.1N
-</pre>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="SYMLINKS"><a class="permalink" href="#SYMLINKS">SYMLINKS</a></h1>
+<p class="Pp">Symbolic link checking is off by default, it is enabled with
+    <code class="Fl">-S</code>, or <code class="Cm">check-symlinks = true</code>
+    in the config file. When enabled, <code class="Nm">merecat</code> is very
+    picky about symbolic links. Before delivering any file, it first checks each
+    element in the path to see if it is a symbolic link, and expands them all
+    out to get the final actual filename.</p>
+<p class="Pp">Along the way it checks for things like links with &quot;..&quot;
+    that go above the server's directory, and absolute symlinks (ones that start
+    with a /). These are prohibited as security holes, so the server returns an
+    error page for them.</p>
+<p class="Pp">This means you cannot set up your web directory with a bunch of
+    symlinks pointing to individual users' home web directories. Instead you do
+    it the other way around &#x2014; the user web directories are real
+    subdirectories of the main web directory, and in each user's home directory
+    there is a symlink pointing to their actual web directory.</p>
+<p class="Pp">The CGI pattern is also affected &#x2014; it gets matched against
+    the fully-expanded filename. So, if you have a single CGI directory but then
+    put a symbolic link in it pointing somewhere else, that will not work. The
+    CGI program will be treated as a regular file and returned to the client,
+    instead of getting run. This could be confusing.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="PERMISSIONS"><a class="permalink" href="#PERMISSIONS">PERMISSIONS</a></h1>
+<p class="Pp"><code class="Nm">merecat</code> is also picky about file
+    permissions. It wants data files (HTML, images) to be world readable.
+    Readable by the group that the merecat process runs as is not enough
+    &#x2014; <code class="Nm">merecat</code> checks explicitly for the
+    world-readable bit. This is so that no one ever gets surprised by a file
+    that's not set world-readable and yet somehow is readable by the HTTP server
+    and therefore the *whole* world.</p>
+<p class="Pp">The same logic applies to directories. As with the standard UNIX
+    <code class="Cm">ls</code> program, <code class="Nm">merecat</code> will
+    only let you look at the contents of a directory if its read bit is on; but
+    as with data files, this must be the world-read bit, not just the group-read
+    bit.</p>
+<p class="Pp">The execute bit only matters for files that match the CGI pattern.
+    Such a file is run as a CGI if it is world executable, and refused if it is
+    not. Any other file with the execute bit set is served like a regular data
+    file. This differs from thttpd, which refused them, so make sure no scripts
+    or programs are left lying around outside the CGI area.</p>
+<p class="Pp">In summary, data files should be mode 644 (rw-r--r--), directories
+    should be 755 (rwxr-xr-x) if you want to allow indexing and 711 (rwx--x--x)
+    to disallow it, and CGI programs should be mode 755 (rwxr-xr-x) or 711
+    (rwx--x--x).</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="LOGS"><a class="permalink" href="#LOGS">LOGS</a></h1>
+<p class="Pp"><code class="Nm">merecat</code> does all of its logging via
+    <a class="Xr" href="syslog.3.html">syslog(3)</a>. All log messages are
+    prepended with the program name, unless the command line option
+    <code class="Fl">-I</code> <var class="Ar">IDENT</var> is used. The facility
+    defaults to <var class="Ar">LOG_DAEMON</var>. Aside from error messages,
+    there are only a few log entry types of interest, all fairly similar to CERN
+    Common Log Format:</p>
+<div class="Bd Pp">
+<pre>  Aug  6 15:40:34 acme merecat[583]: 165.113.207.103 - - &quot;GET /file&quot; 200 357
+  Aug  6 15:40:43 acme merecat[583]: 165.113.207.103 - - &quot;HEAD /file&quot; 200 0
+  Aug  6 15:41:16 acme merecat[583]: referer http://www.acme.com/ -&gt; /dir
+  Aug  6 15:41:16 acme merecat[583]: user-agent Mozilla/1.1N</pre>
 </div>
-<div class="Pp"></div>
-Note that <code class="Nm" title="Nm">merecat</code> does not translate numeric
-  IP addresses into domain names. This is both to save time and as a minor
-  security measure (the numeric address is harder to spoof).
-<div class="Pp"></div>
-If started in the foreground, <code class="Fl" title="Fl">-n</code>, and with
-  debug log level, <code class="Fl" title="Fl">-l</code>
-  <var class="Ar" title="Ar">debug</var>, logs will also be printed on stderr,
-  unless the user also requested <code class="Fl" title="Fl">-s</code>. However,
-  not all systems support the <var class="Ar" title="Ar">LOG_PERROR</var> option
-  to <code class="Fn" title="Fn">openlog</code>().
-<div class="Pp"></div>
-Relevant <span class="Pa" title="Pa">merecat.h</span> define:
-  <code class="Cm" title="Cm">LOG_FACILITY.</code>
-<h1 class="Sh" title="Sh" id="SIGNALS"><a class="permalink" href="#SIGNALS">SIGNALS</a></h1>
-<code class="Nm" title="Nm">merecat</code> handles a couple of signals, which
-  you can send via the standard UNIX <a class="Xr" title="Xr">kill(1)</a>
-  command:
+<p class="Pp">Note that <code class="Nm">merecat</code> does not translate
+    numeric IP addresses into domain names. This is both to save time and as a
+    minor security measure (the numeric address is harder to spoof).</p>
+<p class="Pp" id="openlog">If started in the foreground,
+    <code class="Fl">-n</code>, and with debug log level,
+    <code class="Fl">-l</code> <var class="Ar">debug</var>, logs will also be
+    printed on stderr, unless the user also requested
+    <code class="Fl">-s</code>. However, not all systems support the
+    <var class="Ar">LOG_PERROR</var> option to
+    <a class="permalink" href="#openlog"><code class="Fn">openlog</code></a>().</p>
+<p class="Pp">Relevant <span class="Pa">merecat.h</span> define:
+    <code class="Cm">LOG_FACILITY.</code></p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="SIGNALS"><a class="permalink" href="#SIGNALS">SIGNALS</a></h1>
+<p class="Pp"><code class="Nm">merecat</code> handles a couple of signals, which
+    you can send via the standard UNIX
+    <a class="Xr" href="kill.1.html">kill(1)</a> command:</p>
 <dl class="Bl-tag">
-  <dt><a class="permalink" href="#INT,TERM"><code class="Cm" title="Cm" id="INT,TERM">INT,TERM</code></a></dt>
-  <dd>These signals tell <code class="Nm" title="Nm">merecat</code> to shut down
+  <dt id="INT,TERM"><a class="permalink" href="#INT,TERM"><code class="Cm">INT,TERM</code></a></dt>
+  <dd>These signals tell <code class="Nm">merecat</code> to shut down
       immediately.</dd>
-  <dt><a class="permalink" href="#USR1"><code class="Cm" title="Cm" id="USR1">USR1</code></a></dt>
-  <dd>This signal tells <code class="Nm" title="Nm">merecat</code> to toggle log
-      level, between current log level and LOG_DEBUG. If
-      <code class="Nm" title="Nm">merecat</code> was started with LOG_DEBUG the
-      toggle will be to LOG_NOTICE, which is the default log level.</dd>
-  <dt><a class="permalink" href="#USR2"><code class="Cm" title="Cm" id="USR2">USR2</code></a></dt>
-  <dd>This signal tells <code class="Nm" title="Nm">merecat</code> to generate
-      the statistics syslog messages immediately, instead of waiting for the
-      regular hourly update.</dd>
+  <dt id="USR1"><a class="permalink" href="#USR1"><code class="Cm">USR1</code></a></dt>
+  <dd>This signal tells <code class="Nm">merecat</code> to toggle log level,
+      between current log level and LOG_DEBUG. If
+      <code class="Nm">merecat</code> was started with LOG_DEBUG the toggle will
+      be to LOG_NOTICE, which is the default log level.</dd>
+  <dt id="USR2"><a class="permalink" href="#USR2"><code class="Cm">USR2</code></a></dt>
+  <dd>This signal tells <code class="Nm">merecat</code> to generate the
+      statistics syslog messages immediately. The regular hourly update is
+      disabled by default, see <code class="Cm">STATS_TIME</code> in
+      <span class="Pa">merecat.h</span>.</dd>
 </dl>
-<h1 class="Sh" title="Sh" id="SEE_ALSO"><a class="permalink" href="#SEE_ALSO">SEE
+</section>
+<section class="Sh">
+<h1 class="Sh" id="SEE_ALSO"><a class="permalink" href="#SEE_ALSO">SEE
   ALSO</a></h1>
-<a class="Xr" title="Xr">merecat.conf(5)</a>,
-  <a class="Xr" title="Xr">ssi(8)</a>,
-  <a class="Xr" title="Xr">htpasswd(1)</a>
-<h1 class="Sh" title="Sh" id="AUTHORS"><a class="permalink" href="#AUTHORS">AUTHORS</a></h1>
+<p class="Pp"><a class="Xr" href="merecat.conf.5.html">merecat.conf(5)</a>,
+    <a class="Xr" href="ssi.8.html">ssi(8)</a>,
+    <a class="Xr" href="htpasswd.1.html">htpasswd(1)</a></p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="AUTHORS"><a class="permalink" href="#AUTHORS">AUTHORS</a></h1>
 <br/>
-<span class="An" title="An">Jef Poskanzer</span>
-  &#x27E8;jef@mail.acme.com&#x27E9; wrote the famous
-  <code class="Nm" title="Nm">thttpd</code> which
-  <code class="Nm" title="Nm">merecat</code> is based on.
-<br/>
-<span class="An" title="An">Joachim Wiberg</span>
-  &#x27E8;troglobit@gmail.com&#x27E9; introduced all new shiny bugs.
-<h1 class="Sh" title="Sh" id="THANKS"><a class="permalink" href="#THANKS">THANKS</a></h1>
-<code class="Nm" title="Nm">merecat</code> is a fork of
-  <code class="Nm" title="Nm">sthttpd</code>, which in turn is a fork of
-  <code class="Nm" title="Nm">thttpd</code>. So first and foremost, a huge
-  thanks to <span class="An" title="An">Jef Poskanzer</span> for creating
-  <code class="Nm" title="Nm">thttpd</code> and making it open source under the
-  simplified 2-clause BSD license! <span class="An" title="An">Anthony G.
-  Basile</span> deserves another thank you, for merging Gentoo patches and
-  refactoring the build system in <code class="Nm" title="Nm">sthttpd</code>.
-<div class="Pp"></div>
-Also, many thanks to contributors, reviewers, testers: John LoVerso, Jordan
-  Hayes, Chris Torek, Jim Thompson, Barton Schaffer, Geoff Adams, Dan Kegel,
-  John Hascall, Bennett Todd, KIKUCHI Takahiro, Catalin Ionescu, Anders
-  Born&#x00E4;s, and Martin Olsson. Special thanks to Craig Leres for
-  substantial debugging and development during the early days of
-  <code class="Nm" title="Nm">thttpd</code>.</div>
+<p class="Pp"><span class="An">Jef Poskanzer</span>
+    &#x27E8;jef@mail.acme.com&#x27E9; wrote the famous
+    <code class="Nm">thttpd</code> which <code class="Nm">merecat</code> is
+    based on.
+  <br/>
+  <span class="An">Joachim Wiberg</span> &#x27E8;troglobit@gmail.com&#x27E9;
+    introduced all new shiny bugs.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="THANKS"><a class="permalink" href="#THANKS">THANKS</a></h1>
+<p class="Pp"><code class="Nm">merecat</code> is a fork of
+    <code class="Nm">sthttpd</code>, which in turn is a fork of
+    <code class="Nm">thttpd</code>. So first and foremost, a huge thanks to
+    <span class="An">Jef Poskanzer</span> for creating
+    <code class="Nm">thttpd</code>
+    (<a class="Lk" href="https://www.acme.com/software/thttpd/">https://www.acme.com/software/thttpd/</a>)
+    and making it open source under the simplified 2-clause BSD license!
+    <span class="An">Anthony G. Basile</span> deserves another thank you, for
+    merging Gentoo patches and refactoring the build system in
+    <code class="Nm">sthttpd</code>
+    (<a class="Lk" href="https://github.com/blueness/sthttpd">https://github.com/blueness/sthttpd</a>).</p>
+<p class="Pp">Also, many thanks to contributors, reviewers, testers: John
+    LoVerso, Jordan Hayes, Chris Torek, Jim Thompson, Barton Schaffer, Geoff
+    Adams, Dan Kegel, John Hascall, Bennett Todd, KIKUCHI Takahiro, Catalin
+    Ionescu, Anders Born&#x00E4;s, and Martin Olsson. Special thanks to Craig
+    Leres for substantial debugging and development during the early days of
+    <code class="Nm">thttpd</code>.</p>
+</section>
+</div>
 <table class="foot">
   <tr>
-    <td class="foot-date">August 3, 2019</td>
-    <td class="foot-os">merecat (2.32)</td>
+    <td class="foot-date">December 25, 2026</td>
+    <td class="foot-os">merecat (3.00)</td>
   </tr>
 </table>
+</body>
+</html>
     <div id="footer">
       <address><a href="https://github.com/troglobit/merecat/">merecat
 	  httpd</a> is free software under
