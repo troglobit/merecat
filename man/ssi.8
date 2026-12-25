@@ -108,7 +108,20 @@ cannot be used.
 .El
 .Pp
 Neither tag can use ../ in its value, files outside of the web root
-cannot be included.
+cannot be included.  The same goes for files the server would not send
+to the client: files that are not world readable, CGI and PHP scripts,
+and with
+.Cm check-symlinks
+enabled, symbolic links out of the server directory.  A file protected
+by an
+.Pa .htaccess
+or
+.Pa .htpasswd
+file can only be included by a page protected by the same file.  All
+this applies also to
+.Cm fsize
+and
+.Cm flastmod .
 .It Cm echo
 Prints the value of one of the include variables (defined below).  Any
 dates are printed subject to the currently configured timefmt.  The only

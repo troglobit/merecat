@@ -28,6 +28,7 @@
 #include <config.h>
 
 /* System headers */
+#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -35,6 +36,7 @@
 #include <string.h>
 #include <syslog.h>
 #include <time.h>
+#include <unistd.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 
@@ -61,7 +63,6 @@ static int sizefmt;
 
 #define SF_BYTES 0
 #define SF_ABBREV 1
-static struct stat sb;
 
 static void read_file(char *filename, FILE *fp);
 
@@ -178,6 +179,28 @@ static int has_dotdot(const char *path)
 	return 0;
 }
 
+/*
+** Drops empty and . components, in place.  A name can then be written
+** in one way only, the one the patterns of the server are written for.
+*/
+static void clean_path(char *path)
+{
+	char *src = path, *dst = path;
+
+	while (*src) {
+		if (*src == '/' || (*src == '.' && (src[1] == '/' || src[1] == '\0'))) {
+			src++;
+			continue;
+		}
+
+		if (dst != path)
+			*dst++ = '/';
+		while (*src && *src != '/')
+			*dst++ = *src++;
+	}
+	*dst = '\0';
+}
+
 /* Used for the various commands that accept a file name.
 ** These commands accept two tags:
 **   virtual
@@ -203,12 +226,7 @@ static int get_filename(char *filename, char *directive, char *tag, char *val, c
 
 	if (val[0] == '/') {
 		/* File names are relative to the server directory, like doc_file */
-		if (strcmp(doc_root, ".")) {
-			strlcpy(fn, doc_root, fnsize);
-		} else {
-			fn[0] = '\0';
-			val += strspn(val, "/");
-		}
+		strlcpy(fn, doc_root, fnsize);
 	} else {
 		strlcpy(fn, filename, fnsize);
 		cp = strrchr(fn, '/');
@@ -222,82 +240,136 @@ static int get_filename(char *filename, char *directive, char *tag, char *val, c
 		not_permitted(directive, tag, val);
 		return -1;
 	}
+	clean_path(fn);
 
 	return 0;
 }
 
-
-static int check_filename(char *filename)
+/*
+** With symlink checking the server only serves what is, with all links
+** followed, in its own directory.  Replaces fn with where it leads.
+*/
+static int follow_symlinks(char *fn, size_t fnsize)
 {
-	static char *cgi_pattern;
-	static int inited = 0;
-#ifdef AUTH_FILE
-	struct stat sb;
+	char real[PATH_MAX];
+	char cwd[PATH_MAX];
 	size_t len;
-	char *authname;
-	char *dirname;
+
+	if (!getenv("CHECK_SYMLINKS"))
+		return 0;
+
+	if (!realpath(fn, real) || !getcwd(cwd, sizeof(cwd)))
+		return -1;
+
+	len = strlen(cwd);
+	if (len == 1)
+		len = 0;	/* Server directory is / in a chroot */
+	else if (strncmp(real, cwd, len) || real[len] != '/')
+		return -1;
+
+	if (strlcpy(fn, &real[len + 1], fnsize) >= fnsize)
+		return -1;
+
+	return 0;
+}
+
+/*
+** The directory of the access file that applies to path, if any.  It
+** is the closest one from the directory of path up to the web root.
+*/
+static void htfile_dir(const char *path, const char *htfile, char *dir, size_t len)
+{
+	char file[PATH_MAX];
+	struct stat st;
 	char *cp;
-	int fnl;
-	int r;
-#endif
 
-	if (!inited) {
-		/* Get the cgi pattern. */
-		cgi_pattern = getenv("CGI_PATTERN");
-#ifdef CGI_PATTERN
-		if (!cgi_pattern)
-			cgi_pattern = CGI_PATTERN;
-#endif
-		inited = 1;
-	}
+	strlcpy(dir, path, len);
+	do {
+		cp = strrchr(dir, '/');
+		if (cp)
+			*cp = '\0';
+		else
+			strlcpy(dir, ".", len);
 
-	if (has_dotdot(filename))
+		snprintf(file, sizeof(file), "%s/%s", dir, htfile);
+		if (!lstat(file, &st))
+			return;
+	} while (cp && strcmp(dir, doc_root));
+
+	dir[0] = '\0';
+}
+
+/*
+** The client got the page, so it passed the access file that applies
+** to the page, if any.  That says nothing about another access file.
+*/
+static int may_access(const char *filename, const char *htfile)
+{
+	char theirs[PATH_MAX];
+	char ours[PATH_MAX];
+
+	if (strstr(filename, htfile))
 		return 0;
 
+	htfile_dir(filename, htfile, theirs, sizeof(theirs));
+	if (!theirs[0])
+		return 1;
+
+	htfile_dir(doc_file, htfile, ours, sizeof(ours));
+
+	return !strcmp(ours, theirs);
+}
+
+/* Would the server run filename, instead of sending it */
+static int is_script(const char *filename)
+{
+	size_t len = strlen(doc_root);
+
+	/* Patterns are for names in the web root */
+	if (strcmp(doc_root, ".") && !strncmp(filename, doc_root, len) && filename[len] == '/')
+		filename += len + 1;
+
+	return match(getenv("CGI_PATTERN"), filename) || match(getenv("PHP_PATTERN"), filename);
+}
+
+/*
+** Opens the file of a file or virtual tag, if the server would send
+** that file to this client.  Returns -1, with the error message for
+** the page written, if not.
+*/
+static int open_file(char *filename, char *directive, char *tag, char *val, char *fn, size_t fnsize, struct stat *st)
+{
+	int fd;
+
+	if (get_filename(filename, directive, tag, val, fn, fnsize) < 0)
+		return -1;
+
+	if (follow_symlinks(fn, fnsize) || is_script(fn)
 #ifdef AUTH_FILE
-	/* Ensure that we are not reading a basic auth password file. */
-	fnl = strlen(filename);
-	len = fnl - sizeof(AUTH_FILE);
-	if (strcmp(filename, AUTH_FILE) == 0 ||
-	    (fnl >= sizeof(AUTH_FILE) && strcmp(&filename[len + 1], AUTH_FILE) == 0
-				      && filename[len] == '/'))
-		return 0;
-
-	/* Check for an auth file in the same directory.  We can't do an actual
-	 ** auth password check here because CGI programs are not given the
-	 ** authorization header, for security reasons.  So instead we just
-	 ** prohibit access to all auth-protected files.
-	 */
-	dirname = strdup(filename);
-	if (!dirname)
-		return 0;	/* out of memory */
-
-	cp = strrchr(dirname, '/');
-	if (!cp)
-		strcpy(dirname, ".");
-	else
-		*cp = '\0';
-
-	len = strlen(dirname) + 1 + sizeof(AUTH_FILE);
-	authname = malloc(len);
-	if (!authname) {
-		free(dirname);
-		return 0;	/* out of memory */
+	    || !may_access(fn, AUTH_FILE)
+#endif
+#ifdef ACCESS_FILE
+	    || !may_access(fn, ACCESS_FILE)
+#endif
+		) {
+		not_permitted(directive, tag, fn);
+		return -1;
 	}
 
-	snprintf(authname, len, "%s/%s", dirname, AUTH_FILE);
-	r = stat(authname, &sb);
-	free(dirname);
-	free(authname);
-	if (r == 0)
-		return 0;
-#endif				/* AUTH_FILE */
+	fd = open(fn, O_RDONLY | O_NONBLOCK);
+	if (fd < 0) {
+		not_found2(directive, tag, fn);
+		return -1;
+	}
 
-	/* Ensure that we are not reading a CGI file. */
-	if (cgi_pattern && match(cgi_pattern, filename))
-		return 0;
+	/* Regular and world readable, like any file the server sends */
+	if (fstat(fd, st) || !S_ISREG(st->st_mode) || !(st->st_mode & S_IROTH)) {
+		not_permitted(directive, tag, fn);
+		close(fd);
+		return -1;
+	}
 
-	return 1;
+	return fd;
 }
 
 
@@ -368,23 +440,22 @@ static void do_config(char *filename, FILE *fp, char *directive, char *tag, char
 /* Inserts the text of another document into the parsed document. */
 static void do_include(char *filename, FILE *fp, char *directive, char *tag, char *val)
 {
-	char filename2[1000];
+	char filename2[PATH_MAX];
+	struct stat st;
 	FILE *fp2;
+	int fd;
 
-	if (get_filename(filename, directive, tag, val, filename2, sizeof(filename2)) < 0)
+	fd = open_file(filename, directive, tag, val, filename2, sizeof(filename2), &st);
+	if (fd < 0)
 		return;
 
-	if (!check_filename(filename2)) {
-		not_permitted(directive, tag, filename2);
-		return;
-	}
-
-	fp2 = fopen(filename2, "r");
+	fp2 = fdopen(fd, "r");
 	if (!fp2) {
-		not_found2(directive, tag, filename2);
+		close(fd);
 		return;
 	}
 
+	/* An included file can itself include files next to it */
 	read_file(filename2, fp2);
 	fclose(fp2);
 }
@@ -395,6 +466,7 @@ static void do_include(char *filename, FILE *fp, char *directive, char *tag, cha
 */
 static void do_echo(char *filename, FILE *fp, char *directive, char *tag, char *val)
 {
+	struct stat sb;
 	char *cp;
 	time_t t;
 
@@ -439,29 +511,31 @@ static void do_echo(char *filename, FILE *fp, char *directive, char *tag, char *
 /* Prints the size of the specified file. */
 static void do_fsize(char *filename, FILE *fp, char *directive, char *tag, char *val)
 {
-	char filename2[1000];
+	char filename2[PATH_MAX];
+	struct stat st;
+	int fd;
 
-	if (get_filename(filename, directive, tag, val, filename2, sizeof(filename2)) < 0)
+	fd = open_file(filename, directive, tag, val, filename2, sizeof(filename2), &st);
+	if (fd < 0)
 		return;
-	if (stat(filename2, &sb) < 0) {
-		not_found2(directive, tag, filename2);
-		return;
-	}
-	show_size(sb.st_size);
+
+	close(fd);
+	show_size(st.st_size);
 }
 
 /* Prints the last modification date of the specified file. */
 static void do_flastmod(char *filename, FILE *fp, char *directive, char *tag, char *val)
 {
-	char filename2[1000];
+	char filename2[PATH_MAX];
+	struct stat st;
+	int fd;
 
-	if (get_filename(filename, directive, tag, val, filename2, sizeof(filename2)) < 0)
+	fd = open_file(filename, directive, tag, val, filename2, sizeof(filename2), &st);
+	if (fd < 0)
 		return;
-	if (stat(filename2, &sb) < 0) {
-		not_found2(directive, tag, filename2);
-		return;
-	}
-	show_time(sb.st_mtime, 0);
+
+	close(fd);
+	show_time(st.st_mtime, 0);
 }
 
 

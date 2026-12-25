@@ -42,6 +42,28 @@ dotdot:<!--#include virtual="/ssi/../top.html" -->
 absolute:<!--#include file="/etc/hostname" -->
 SHTML
 
+# ssi: files the server would not send to just anyone
+mkdir -p srv/ssi/locked
+echo 'allow from 127.0.0.1' > srv/ssi/locked/.htaccess
+echo 'ssi-locked'           > srv/ssi/locked/file.html
+echo 'ssi-private'          > srv/ssi/private.html
+chmod 600 srv/ssi/private.html
+cat > srv/ssi/locked/page.shtml <<'SHTML'
+sibling:<!--#include file="file.html" -->
+public:<!--#include virtual="/top.html" -->
+SHTML
+cat > srv/ssi/access.shtml <<'SHTML'
+locked:<!--#include file="locked/file.html" -->
+htaccess:<!--#include file="locked/.htaccess" -->
+private:<!--#include file="private.html" -->
+script:<!--#include virtual="/cgi-bin/printenv" -->
+slashes:<!--#include virtual="/cgi-bin//printenv" -->
+dot:<!--#include virtual="/./cgi-bin/printenv" -->
+fsize:<!--#fsize file="locked/file.html" -->
+flastmod:<!--#flastmod file="private.html" -->
+size:<!--#fsize file="part.html" -->
+SHTML
+
 # Symlink cgi-bin into the test working directory so merecat's pre-chdir
 # access() check for ssi cgi-path = "cgi-bin/ssi" succeeds.
 ln -sf srv/cgi-bin cgi-bin

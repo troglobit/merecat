@@ -214,6 +214,14 @@ compression using zlib.
   relative to the web server root, not that of the virtual host, so a
   page could include files of other hosts.  `DOCUMENT_URI` no longer
   shows the directory of the virtual host
+- SSI: `include`, `fsize`, and `flastmod` only work with files the
+  server would send to the client.  Not with files in a directory with
+  another `.htaccess` or `.htpasswd` than that of the page, where only
+  the directory of the file itself was checked, and only for `include`
+  of an `.htpasswd`.  Not with PHP scripts, files that are not world
+  readable, or symlinks out of the server directory when
+  `check-symlinks` is enabled.  Also, `..` at the end of a path was
+  not caught
 - SSI: `DOCUMENT_NAME` and `DOCUMENT_URI` are those of the requested
   page, also when used in an included file
 - Fix `htpasswd` silently producing empty password files on some systems.
