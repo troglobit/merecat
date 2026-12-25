@@ -4249,8 +4249,10 @@ static char **make_envp(struct http_conn *hc)
 		envp[envn++] = build_env("CHARSET=%s", hc->hs->charset);
 		if (hc->hs->php_pattern)
 			envp[envn++] = build_env("PHP_PATTERN=%s", hc->hs->php_pattern);
-		if (!hc->hs->no_symlink_check)
-			envp[envn++] = build_env("CHECK_SYMLINKS=%s", "true");
+		if (hc->hs->no_symlink_check)
+			envp[envn++] = build_env("FOLLOW_SYMLINKS=%s", "true");
+		if (hc->tildemapped)
+			envp[envn++] = build_env("SSI_HOME=%s", hc->altdir);
 
 		if (ssi_silent)
 			envp[envn++] = build_env("SILENT_ERRORS=%s", "true");

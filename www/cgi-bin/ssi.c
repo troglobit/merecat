@@ -62,9 +62,10 @@
 static char *doc_file;		/* The page, relative to the server directory */
 static char *doc_root;		/* Its web root, which differs with virtual hosts */
 static char *doc_uri;
+static char *doc_home;		/* For the page of a user, their directory */
 static char *pattern_cgi;
 static char *pattern_php;
-static int check_symlinks;
+static int follow;			/* Symlinks, also out of the server directory */
 static char *errmsg = NULL;
 static char timefmt[100];
 static int sizefmt;
@@ -397,10 +398,14 @@ static void expand(const char *str, char *buf, size_t len)
 /*
 ** Drops empty and . components, in place.  A name can then be written
 ** in one way only, the one the patterns of the server are written for.
+** The page of a user, in their home, has an absolute name that stays so.
 */
 static void clean_path(char *path)
 {
 	char *src = path, *dst = path;
+
+	if (*path == '/')
+		path = ++dst;
 
 	while (*src) {
 		if (*src == '/' || (*src == '.' && (src[1] == '/' || src[1] == '\0'))) {
@@ -460,32 +465,42 @@ static int get_filename(char *filename, char *directive, char *tag, char *val, c
 	return 0;
 }
 
+/* Is path in dir, or dir itself */
+static int in_dir(const char *path, const char *dir)
+{
+	size_t len = strlen(dir);
+
+	return !strncmp(path, dir, len) && (path[len] == '/' || path[len] == '\0');
+}
+
 /*
 ** With symlink checking the server only serves what is, with all links
-** followed, in its own directory.  Replaces fn with where it leads.
+** followed, in its own directory, or for the page of a user in theirs.
+** Replaces fn with where it leads.
 */
 static int follow_symlinks(char *fn, size_t fnsize)
 {
+	static char cwd[PATH_MAX];
 	char real[PATH_MAX];
-	char cwd[PATH_MAX];
 	size_t len;
 
-	if (!check_symlinks)
+	if (follow)
 		return 0;
 
-	if (!realpath(fn, real) || !getcwd(cwd, sizeof(cwd)))
+	if (!realpath(fn, real) || (!cwd[0] && !getcwd(cwd, sizeof(cwd))))
 		return -1;
 
+	/* Names in the server directory are relative to it, also in a chroot */
 	len = strlen(cwd);
 	if (len == 1)
-		len = 0;	/* Server directory is / in a chroot */
-	else if (strncmp(real, cwd, len) || real[len] != '/')
-		return -1;
+		len = 0;
+	if (len == 0 || (in_dir(real, cwd) && real[len]))
+		return strlcpy(fn, &real[len + 1], fnsize) >= fnsize ? -1 : 0;
 
-	if (strlcpy(fn, &real[len + 1], fnsize) >= fnsize)
-		return -1;
+	if (doc_home && in_dir(real, doc_home))
+		return strlcpy(fn, real, fnsize) >= fnsize ? -1 : 0;
 
-	return 0;
+	return -1;
 }
 
 /* The directory of the access file that applies to path, if any */
@@ -1372,12 +1387,13 @@ int main(int argc, char **argv)
 	*/
 	doc_file       = env_take("SSI_FILE");
 	doc_root       = env_take("SSI_ROOT");
+	doc_home       = env_take("SSI_HOME");
 	pattern_cgi    = env_take("CGI_PATTERN");
 	pattern_php    = env_take("PHP_PATTERN");
 	charset        = env_take("CHARSET");
-	check_symlinks = getenv("CHECK_SYMLINKS") != NULL;
+	follow         = getenv("FOLLOW_SYMLINKS") != NULL;
 	doc_uri        = getenv("SCRIPT_NAME");
-	unsetenv("CHECK_SYMLINKS");
+	unsetenv("FOLLOW_SYMLINKS");
 	unsetenv("HTTP_AUTHORIZATION");
 	if (!doc_file || !doc_root || !doc_uri) {
 		send_error("403 Forbidden", "This program only runs when the web server starts it for a page.");

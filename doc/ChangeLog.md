@@ -253,6 +253,7 @@ compression using zlib.
 - SSI: a directive with several tags printed a space between them,
   and one longer than 1000 characters was silently cut.  The limit is
   now 4096, with an error for longer ones
+- SSI: fix `include` of a file next to a page in `~user/public_html`
 - SSI: `DOCUMENT_NAME` and `DOCUMENT_URI` are those of the requested
   page, also when used in an included file
 - Fix `htpasswd` silently producing empty password files on some systems.
