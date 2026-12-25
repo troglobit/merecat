@@ -1,6 +1,6 @@
 SUBDIRS                   = src www man tests
 doc_DATA                  = README.md LICENSE doc/ChangeLog.md
-EXTRA_DIST                = README.md LICENSE doc/ChangeLog.md throttle.conf merecat.conf preview.sh
+EXTRA_DIST                = README.md LICENSE doc/ChangeLog.md throttle.conf merecat.conf
 DISTCHECK_CONFIGURE_FLAGS = --with-systemd=$$dc_install_base/$(systemd) \
                             --enable-htaccess --enable-htpasswd
 
@@ -14,7 +14,7 @@ endif
 
 ## Preview default landing page using the local build
 preview:
-	@-sh preview.sh $(PORT)
+	@-sh $(srcdir)/www/preview.sh $(PORT)
 
 ## Update html versions of man pages
 .PHONY: doc

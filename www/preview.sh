@@ -2,12 +2,11 @@
 # Quick preview of the Merecat default landing page.
 # Starts a local merecat instance serving www/ and opens a browser.
 #
-# Usage: ./preview.sh [PORT]
+# Usage: www/preview.sh [PORT]
 
 PORT=${1:-8080}
-TOPDIR=$(cd "$(dirname "$0")" && pwd)
-WEBROOT="$TOPDIR/www"
-MERECAT="$TOPDIR/src/merecat"
+WEBROOT=$(cd "$(dirname "$0")" && pwd)
+MERECAT="$WEBROOT/../src/merecat"
 
 if [ ! -x "$MERECAT" ]; then
     echo "error: merecat binary not found at $MERECAT"
