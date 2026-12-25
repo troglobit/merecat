@@ -115,7 +115,7 @@ jobs:
           merge-multiple: true
       - name: Extract ChangeLog entry ...
         run: |
-          .github/scripts/extract-changelog.sh < ChangeLog.md > release.md
+          ./doc/mkrel.sh < doc/ChangeLog.md > release.md
           cat release.md
       - uses: ncipollo/release-action@v1
         with:
