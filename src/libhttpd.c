@@ -2394,6 +2394,12 @@ static int vhost_map(struct http_conn *hc)
 	if (cp1)
 		*cp1 = 0;
 
+	/* Without a host directory the request would be for the server root */
+	if (hc->hostdir[0] == '\0') {
+		syslog(LOG_ERR, "%.80s no virtual host directory for '%.80s'", httpd_client(hc), hc->hostname);
+		return 0;
+	}
+
 	return 1;
 }
 
@@ -3083,7 +3089,7 @@ int httpd_parse_request(struct http_conn *hc)
 		}
 		*url = '\0';
 
-		if (strchr(reqhost, '/') || reqhost[0] == '.') {
+		if (strchr(reqhost, '/') || reqhost[0] == '.' || reqhost[0] == ':') {
 			httpd_send_err(hc, 400, httpd_err400title, "", httpd_err400form, "4");
 			return -1;
 		}
@@ -3183,7 +3189,7 @@ int httpd_parse_request(struct http_conn *hc)
 				cp = &buf[5];
 				cp += strspn(cp, " \t");
 				hc->hdrhost = cp;
-				if (strchr(hc->hdrhost, '/') || hc->hdrhost[0] == '.') {
+				if (strchr(hc->hdrhost, '/') || hc->hdrhost[0] == '.' || hc->hdrhost[0] == ':') {
 					httpd_send_err(hc, 400, httpd_err400title, "", httpd_err400form, "7");
 					return -1;
 				}
