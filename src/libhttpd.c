@@ -955,6 +955,14 @@ static void add_response(struct http_conn *hc, const char *str)
 	hc->responselen += len;
 }
 
+/* HTTP Strict Transport Security: https://www.chromium.org/hsts */
+static void add_hsts(struct http_conn *hc)
+{
+	if (hc->ssl)
+		add_response(hc, "Strict-Transport-Security: max-age=" HSTS_MAX_AGE
+			     "; includeSubDomains; preload\r\n");
+}
+
 /* Send the buffered response. */
 void httpd_send_response(struct http_conn *hc)
 {
@@ -1066,13 +1074,7 @@ send_mime(struct http_conn *hc, int status, char *title, char *encodings,
 			 hc->protocol, status, title, nowbuf, EXPOSED_SERVER_SOFTWARE, modbuf);
 		add_response(hc, buf);
 
-		/* HTTP Strict Transport Security: https://www.chromium.org/hsts */
-		if (hc->ssl) {
-			snprintf(buf, sizeof(buf), "Strict-Transport-Security: "
-				 "max-age=31536000; includeSubDomains; "
-				 "preload\r\n");
-			add_response(hc, buf);
-		}
+		add_hsts(hc);
 
 		if (partial_content) {
 			snprintf(buf, sizeof(buf),
@@ -5209,20 +5211,13 @@ sneaky:
 			add_response(hc, buf);
 		}
 
+		add_hsts(hc);
+
 		snprintf(buf, sizeof(buf),
 			 "Content-Length: 0\r\n"
 			 "Content-Type: text/html\r\n"
 			 "\r\n");
 		add_response(hc, buf);
-
-		/* HTTP Strict Transport Security: https://www.chromium.org/hsts */
-		if (hc->ssl) {
-			snprintf(buf, sizeof(buf), "Strict-Transport-Security: "
-				 "max-age=%d; includeSubDomains\r\n",
-				 hc->hs->max_age < HSTS_MIN_AGE
-				 ? HSTS_MIN_AGE : hc->hs->max_age);
-			add_response(hc, buf);
-		}
 
 		return 0;
 	}

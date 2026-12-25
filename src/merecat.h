@@ -438,9 +438,10 @@
 	"!DHE-RSA-AES128-CCM8:!DHE-RSA-AES128-CCM"
 
 /*
-** The minimum age for strict TLS should be > 180 days
+** How long, in seconds, a browser should remember a site as HTTPS only.
+** One year is the minimum for the browser preload lists.
 */
-#define HSTS_MIN_AGE (180 * 24 * 60 * 60)
+#define HSTS_MAX_AGE "31536000"
 
 /*
 ** Global variables
