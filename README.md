@@ -275,6 +275,31 @@ in the example.  Please note the quotes around the pattern, or the
 .conf parser will think the pattern is a C-style comment.
 
 
+Server Directory
+----------------
+
+Two servers normally serve the same files.  With the `path` setting a
+server gets its own directory in the web server root:
+
+```conf
+server default {
+    port = 80
+}
+
+server admin {
+    port = 8080
+    path = "admin"
+}
+```
+
+Here port 8080 serves the files in `/var/www/admin/`, and port 80 the
+rest of `/var/www/`.  This works like a virtual host directory, only
+the server selects the directory instead of the `Host:` header, so the
+shared `icons/` and `cgi-bin/` are available here too.  When combined
+with `virtual-host = true`, the host directories are looked up inside
+`path`.
+
+
 Reverse Proxy
 -------------
 
