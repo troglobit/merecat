@@ -30,6 +30,18 @@ cat > srv/ssi/test.shtml <<'SHTML'
 <!--#echo var="DOCUMENT_NAME" -->
 SHTML
 
+# ssi: files to include, next to the page and from the web root
+echo 'ssi-secret' > srv/ssi/secret.txt
+echo 'ssi-part'   > srv/ssi/part.html
+echo 'ssi-top'    > srv/top.html
+cat > srv/ssi/include.shtml <<'SHTML'
+file:<!--#include file="part.html" -->
+virtual:<!--#include virtual="/top.html" -->
+relative:<!--#include virtual="part.html" -->
+dotdot:<!--#include virtual="/ssi/../top.html" -->
+absolute:<!--#include file="/etc/hostname" -->
+SHTML
+
 # Symlink cgi-bin into the test working directory so merecat's pre-chdir
 # access() check for ssi cgi-path = "cgi-bin/ssi" succeeds.
 ln -sf srv/cgi-bin cgi-bin

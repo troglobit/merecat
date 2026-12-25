@@ -52,7 +52,9 @@
 
 #define ERRMSG_DEFAULT "[an error occurred while processing this directive]"
 
-static char *url;
+static char *doc_file;		/* The page, relative to the server directory */
+static char *doc_root;		/* Its web root, which differs with virtual hosts */
+static char *doc_uri;
 static char *errmsg = NULL;
 static char timefmt[100];
 static int sizefmt;
@@ -61,7 +63,7 @@ static int sizefmt;
 #define SF_ABBREV 1
 static struct stat sb;
 
-static void read_file(char *vfilename, char *filename, FILE *fp);
+static void read_file(char *filename, FILE *fp);
 
 
 static __attribute__ ((format (printf, 2, 3))) void send_response(char *title, char *fmt, ...)
@@ -163,59 +165,63 @@ static void unknown_value(char *filename, char *directive, char *tag, char *val)
 	show_errmsg();
 }
 
+/* Is any component of path a .. */
+static int has_dotdot(const char *path)
+{
+	const char *cp;
+
+	for (cp = path; (cp = strstr(cp, "..")); cp += 2) {
+		if ((cp == path || cp[-1] == '/') && (cp[2] == '/' || cp[2] == '\0'))
+			return 1;
+	}
+
+	return 0;
+}
+
 /* Used for the various commands that accept a file name.
 ** These commands accept two tags:
 **   virtual
-**     Gives a virtual path to a document on the server.
+**     Gives a virtual path to a document on the server, from the web
+**     root if it starts with a slash.
 **   file
-**     Gives a pathname relative to the current directory. ../ cannot
-**     be used in this pathname, nor can absolute paths be used.
+**     Gives a pathname relative to the current directory.
+** Neither can use .. in the path, so fn is always below the web root.
 */
-static int get_filename(char *vfilename, char *filename, char *directive, char *tag, char *val, char *fn, int fnsize)
+static int get_filename(char *filename, char *directive, char *tag, char *val, char *fn, size_t fnsize)
 {
 	char *cp;
-	int vl, fl;
 
-	memset(fn, 0, fnsize);
-
-	vl = strlen(vfilename);
-	fl = strlen(filename);
-	if (strcmp(tag, "virtual") == 0) {
-		if (strstr(val, "../")) {
-			not_permitted(directive, tag, val);
-			return -1;
-		}
-
-		/* Figure out root using difference between vfilename and filename. */
-		if (vl > fl || strcmp(vfilename, &filename[fl - vl]) != 0)
-			return -1;
-
-		if (fl - vl + strlen(val) >= fnsize)
-			return -1;
-
-		memcpy(fn, filename, fl - vl);
-		strlcat(fn, "/", fnsize);
-	} else if (strcmp(tag, "file") == 0) {
-		if (val[0] == '/' || strstr(val, "../")) {
-			not_permitted(directive, tag, val);
-			return -1;
-		}
-
-		if (fl + 1 + strlen(val) >= fnsize)
-			return -1;
-
-		strlcpy(fn, filename, fnsize);
-		cp = strrchr(fn, '/');
-		if (!cp)
-			strlcat(fn, "/", fnsize);
-		else
-			*++cp = 0;
-	} else {
+	if (strcmp(tag, "virtual") && strcmp(tag, "file")) {
 		unknown_tag(filename, directive, tag);
 		return -1;
 	}
 
-	strlcat(fn, val, fnsize);
+	if (val[0] == '\0' || has_dotdot(val) || (val[0] == '/' && tag[0] == 'f')) {
+		not_permitted(directive, tag, val);
+		return -1;
+	}
+
+	if (val[0] == '/') {
+		/* File names are relative to the server directory, like doc_file */
+		if (strcmp(doc_root, ".")) {
+			strlcpy(fn, doc_root, fnsize);
+		} else {
+			fn[0] = '\0';
+			val += strspn(val, "/");
+		}
+	} else {
+		strlcpy(fn, filename, fnsize);
+		cp = strrchr(fn, '/');
+		if (cp)
+			cp[1] = '\0';
+		else
+			fn[0] = '\0';
+	}
+
+	if (strlcat(fn, val, fnsize) >= fnsize) {
+		not_permitted(directive, tag, val);
+		return -1;
+	}
 
 	return 0;
 }
@@ -245,8 +251,7 @@ static int check_filename(char *filename)
 		inited = 1;
 	}
 
-	/* ../ is not permitted. */
-	if (strstr(filename, "../"))
+	if (has_dotdot(filename))
 		return 0;
 
 #ifdef AUTH_FILE
@@ -342,7 +347,7 @@ static void show_size(off_t size)
 **     (formatted as 1,234,567), or abbrev for an abbreviated version
 **     displaying the number of kilobytes or megabytes the file occupies.
 */
-static void do_config(char *vfilename, char *filename, FILE *fp, char *directive, char *tag, char *val)
+static void do_config(char *filename, FILE *fp, char *directive, char *tag, char *val)
 {
 	if (strcmp(tag, "timefmt") == 0) {
 		strlcpy(timefmt, val, sizeof(timefmt));
@@ -361,13 +366,12 @@ static void do_config(char *vfilename, char *filename, FILE *fp, char *directive
 }
 
 /* Inserts the text of another document into the parsed document. */
-static void do_include(char *vfilename, char *filename, FILE *fp, char *directive, char *tag, char *val)
+static void do_include(char *filename, FILE *fp, char *directive, char *tag, char *val)
 {
-	char vfilename2[1000];
 	char filename2[1000];
 	FILE *fp2;
 
-	if (get_filename(vfilename, filename, directive, tag, val, filename2, sizeof(filename2)) < 0)
+	if (get_filename(filename, directive, tag, val, filename2, sizeof(filename2)) < 0)
 		return;
 
 	if (!check_filename(filename2)) {
@@ -381,22 +385,7 @@ static void do_include(char *vfilename, char *filename, FILE *fp, char *directiv
 		return;
 	}
 
-	if (strcmp(tag, "virtual") == 0) {
-		if (strlen(val) < sizeof(vfilename2))
-			strlcpy(vfilename2, val, sizeof(vfilename2));
-		else
-			strlcpy(vfilename2, filename2, sizeof(vfilename2));
-	} else {
-		if (strlen(vfilename) + 1 + strlen(val) < sizeof(vfilename2)) {
-			strlcpy(vfilename2, vfilename, sizeof(vfilename2));
-			if (!strrchr(vfilename2, '/'))
-				strlcat(vfilename2, "/", sizeof(vfilename2));
-			strlcat(vfilename2, val, sizeof(vfilename2));
-		} else
-			strlcpy(vfilename2, filename2, sizeof(vfilename2));
-	}
-
-	read_file(vfilename2, filename2, fp2);
+	read_file(filename2, fp2);
 	fclose(fp2);
 }
 
@@ -404,7 +393,7 @@ static void do_include(char *vfilename, char *filename, FILE *fp, char *directiv
 ** printed subject to the currently configured timefmt.  The only valid
 ** tag is var, whose value is the name of the variable you wish to echo.
 */
-static void do_echo(char *vfilename, char *filename, FILE *fp, char *directive, char *tag, char *val)
+static void do_echo(char *filename, FILE *fp, char *directive, char *tag, char *val)
 {
 	char *cp;
 	time_t t;
@@ -413,15 +402,12 @@ static void do_echo(char *vfilename, char *filename, FILE *fp, char *directive, 
 		unknown_tag(filename, directive, tag);
 	else {
 		if (strcmp(val, "DOCUMENT_NAME") == 0) {
-			/* The current filename. */
-			cp = strrchr(vfilename, '/');
-			if (cp)
-				fputs(++cp, stdout);
-			else
-				fputs(vfilename, stdout);
+			/* The name of the page, without its directory. */
+			cp = strrchr(doc_file, '/');
+			fputs(cp ? cp + 1 : doc_file, stdout);
 		} else if (strcmp(val, "DOCUMENT_URI") == 0) {
-			/* The virtual path to this file (such as /~robm/foo.shtml). */
-			fputs(vfilename, stdout);
+			/* The virtual path to the page (such as /~robm/foo.shtml). */
+			fputs(doc_uri, stdout);
 		} else if (strcmp(val, "QUERY_STRING_UNESCAPED") == 0) {
 			/* The unescaped version of any search query the client sent. */
 			cp = getenv("QUERY_STRING");
@@ -451,11 +437,11 @@ static void do_echo(char *vfilename, char *filename, FILE *fp, char *directive, 
 }
 
 /* Prints the size of the specified file. */
-static void do_fsize(char *vfilename, char *filename, FILE *fp, char *directive, char *tag, char *val)
+static void do_fsize(char *filename, FILE *fp, char *directive, char *tag, char *val)
 {
 	char filename2[1000];
 
-	if (get_filename(vfilename, filename, directive, tag, val, filename2, sizeof(filename2)) < 0)
+	if (get_filename(filename, directive, tag, val, filename2, sizeof(filename2)) < 0)
 		return;
 	if (stat(filename2, &sb) < 0) {
 		not_found2(directive, tag, filename2);
@@ -465,11 +451,11 @@ static void do_fsize(char *vfilename, char *filename, FILE *fp, char *directive,
 }
 
 /* Prints the last modification date of the specified file. */
-static void do_flastmod(char *vfilename, char *filename, FILE *fp, char *directive, char *tag, char *val)
+static void do_flastmod(char *filename, FILE *fp, char *directive, char *tag, char *val)
 {
 	char filename2[1000];
 
-	if (get_filename(vfilename, filename, directive, tag, val, filename2, sizeof(filename2)) < 0)
+	if (get_filename(filename, directive, tag, val, filename2, sizeof(filename2)) < 0)
 		return;
 	if (stat(filename2, &sb) < 0) {
 		not_found2(directive, tag, filename2);
@@ -479,7 +465,7 @@ static void do_flastmod(char *vfilename, char *filename, FILE *fp, char *directi
 }
 
 
-static void parse(char *vfilename, char *filename, FILE *fp, char *str)
+static void parse(char *filename, FILE *fp, char *str)
 {
 	char *directive;
 	char *cp;
@@ -550,26 +536,26 @@ static void parse(char *vfilename, char *filename, FILE *fp, char *str)
 		}
 		switch (dirn) {
 		case DI_CONFIG:
-			do_config(vfilename, filename, fp, directive, tags[i], val);
+			do_config(filename, fp, directive, tags[i], val);
 			break;
 		case DI_INCLUDE:
-			do_include(vfilename, filename, fp, directive, tags[i], val);
+			do_include(filename, fp, directive, tags[i], val);
 			break;
 		case DI_ECHO:
-			do_echo(vfilename, filename, fp, directive, tags[i], val);
+			do_echo(filename, fp, directive, tags[i], val);
 			break;
 		case DI_FSIZE:
-			do_fsize(vfilename, filename, fp, directive, tags[i], val);
+			do_fsize(filename, fp, directive, tags[i], val);
 			break;
 		case DI_FLASTMOD:
-			do_flastmod(vfilename, filename, fp, directive, tags[i], val);
+			do_flastmod(filename, fp, directive, tags[i], val);
 			break;
 		}
 	}
 }
 
 /* Now slurp in the rest of the comment from the input file. */
-static void slurp(char *vfilename, char *filename, FILE *fp)
+static void slurp(char *filename, FILE *fp)
 {
 	char buf[1000];
 	int i;
@@ -593,7 +579,7 @@ static void slurp(char *vfilename, char *filename, FILE *fp)
 		case ST_MINUS2:
 			if (ich == '>') {
 				buf[i - 2] = '\0';
-				parse(vfilename, filename, fp, buf);
+				parse(filename, fp, buf);
 				return;
 			} else if (ich != '-')
 				state = ST_GROUND;
@@ -607,7 +593,7 @@ static void slurp(char *vfilename, char *filename, FILE *fp)
 /* Copy it to output, while running a state-machine to look for
 ** SSI directives.
 */
-static void read_file(char *vfilename, char *filename, FILE *fp)
+static void read_file(char *filename, FILE *fp)
 {
 	int ich;
 	int state;
@@ -650,7 +636,7 @@ static void read_file(char *vfilename, char *filename, FILE *fp)
 			break;
 		case ST_MINUS2:
 			if (ich == '#') {
-				slurp(vfilename, filename, fp);
+				slurp(filename, fp);
 				state = ST_GROUND;
 				continue;
 			} else {
@@ -666,10 +652,6 @@ static void read_file(char *vfilename, char *filename, FILE *fp)
 
 int main(int argc, char **argv)
 {
-	size_t len;
-	char *script_name;
-	char *path_info;
-	char *path_translated;
 	char *log_level;
 	char *ident;
 	FILE *fp;
@@ -700,51 +682,29 @@ int main(int argc, char **argv)
 	/* The MIME type has to be text/html. */
 	fputs("Content-type: text/html\n\n", stdout);
 
-	/* Get the name that we were run as. */
-	script_name = getenv("SCRIPT_NAME");
-	if (!script_name) {
-		internal_error("Couldn't get SCRIPT_NAME environment variable.");
-		exit(1);
-	}
-
-	/* Append the PATH_INFO, if any, to get the full URL. */
-	path_info = getenv("PATH_INFO");
-	if (!path_info)
-		path_info = "";
-
-	len = strlen(script_name) + strlen(path_info) + 1;
-	url = malloc(len);
-	if (!url) {
-		internal_error("Out of memory.");
-		exit(1);
-	}
-	snprintf(url, len, "%s%s", script_name, path_info);
-
-	/* Get the name of the file to parse. */
-	path_translated = getenv("PATH_TRANSLATED");
-	if (!path_translated) {
-		internal_error("Couldn't get PATH_TRANSLATED environment variable.");
-		exit(1);
-	}
-	if (strlen(path_translated) >= PATH_MAX) {
-		internal_error("PATH_TRANSLATED too long.");
-		exit(1);
-	}
-
-	if (!check_filename(path_translated)) {
-		not_permitted("initial", "PATH_TRANSLATED", path_translated);
+	/*
+	** The server sets these, from its own working directory, for a
+	** page it has matched and checked.  A request for this program
+	** as a plain CGI comes without them: it would have us read any
+	** file the client names in the URL.
+	*/
+	doc_file = getenv("SSI_FILE");
+	doc_root = getenv("SSI_ROOT");
+	doc_uri  = getenv("SCRIPT_NAME");
+	if (!doc_file || !doc_root || !doc_uri) {
+		internal_error("Not started by the web server for a page of its own.");
 		exit(1);
 	}
 
 	/* Open it. */
-	fp = fopen(path_translated, "r");
+	fp = fopen(doc_file, "r");
 	if (!fp) {
-		not_found(path_translated);
+		not_found(doc_uri);
 		exit(1);
 	}
 
 	/* Read and handle the file. */
-	read_file(path_info, path_translated, fp);
+	read_file(doc_file, fp);
 
 	fclose(fp);
 	exit(0);

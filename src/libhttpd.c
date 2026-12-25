@@ -4244,8 +4244,8 @@ static char *hostname_map(char *hostname)
 */
 static char **make_envp(struct http_conn *hc)
 {
-	/* 50 standard vars + user-defined setenv vars + NULL terminator */
-	int    maxenv = 50 + hc->hs->cgi_setenv_len + 1;
+	/* 60 standard vars + user-defined setenv vars + NULL terminator */
+	int    maxenv = 60 + hc->hs->cgi_setenv_len + 1;
 	char **envp   = malloc(maxenv * sizeof(char *));
 	int envn;
 	char *cp;
@@ -4285,27 +4285,15 @@ static char **make_envp(struct http_conn *hc)
 			envp[envn++] = build_env("PATH_TRANSLATED=%s", cp2);
 			free(cp2);
 		}
-	} else if (is_ssi(hc, NULL)) {
-		char buf[4];
-		char *cp2;
-		size_t l;
+	}
 
+	/* Only set here, cgi-bin/ssi refuses to run without them */
+	if (is_ssi(hc, NULL)) {
 		snprintf(buf, sizeof(buf), "%d", loglevel);
 		envp[envn++] = build_env("IDENT=%s", ident);
 		envp[envn++] = build_env("LOG_LEVEL=%s", buf);
-
-		/* Fake PATH_INFO and PATH_TRANSLATED for cgi-bin/ssi
-		** since it uses them to determinte include paths for
-		** virtual/config SSI directives.
-		*/
-		envp[envn++] = build_env("PATH_INFO=/%s", hc->expnfilename);
-		l = strlen(hc->hs->cwd) + strlen(hc->expnfilename) + 1;
-		cp2 = NEW(char, l);
-		if (cp2) {
-			snprintf(cp2, l, "%s%s", hc->hs->cwd, hc->expnfilename);
-			envp[envn++] = build_env("PATH_TRANSLATED=%s", cp2);
-			free(cp2);
-		}
+		envp[envn++] = build_env("SSI_FILE=%s", hc->expnfilename);
+		envp[envn++] = build_env("SSI_ROOT=%s", hc->hostdir[0] ? hc->hostdir : ".");
 
 		if (ssi_silent)
 			envp[envn++] = build_env("SILENT_ERRORS=%s", "true");
@@ -5340,6 +5328,12 @@ sneaky:
 
 	/* Is it world-executable and in the CGI area? */
 	if (is_cgi(hc)) {
+		/* SSI pages take no path info, cgi-bin/ssi is only told of the page */
+		if (is_ssi(hc, NULL) && hc->pathinfo[0] != '\0') {
+			httpd_send_err(hc, 404, err404title, "", err404form, hc->encodedurl);
+			return -1;
+		}
+
 		if (hc->sb.st_mode & S_IXOTH && hc->hs->cgi_enabled)
 			return cgi(hc);
 

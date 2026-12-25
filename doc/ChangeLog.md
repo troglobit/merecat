@@ -125,6 +125,11 @@ compression using zlib.
   - Add support for SSI pattern matching, run cgi-bin/ssi if `**.shtml`
   - Add support for silencing default SSI `errmsg`
   - Add support for looking for `index.shtml` index file
+  - `cgi-bin/ssi` only runs when the server starts it for a page that
+    matches the `ssi` pattern.  The thttpd way of calling it as a CGI,
+    `/cgi-bin/ssi/path/to/doc.html`, is no longer supported.  It let a
+    client read files the server refuses to serve, e.g., not world
+    readable ones
 - Dot files are no longer shown in dir listings, use the `merecat.conf`
   setting `list-dotfiles = true` to enable
 - Server stats are no longer periodically sent to syslog, re-enable in
@@ -205,6 +210,12 @@ compression using zlib.
 - Fix requests cut short after five seconds on a reused keep-alive
   connection, e.g. a proxied event stream.  The idle timer was left
   running when the next request arrived
+- SSI: fix `include virtual="/file"` with virtual hosts, the path was
+  relative to the web server root, not that of the virtual host, so a
+  page could include files of other hosts.  `DOCUMENT_URI` no longer
+  shows the directory of the virtual host
+- SSI: `DOCUMENT_NAME` and `DOCUMENT_URI` are those of the requested
+  page, also when used in an included file
 - Fix `htpasswd` silently producing empty password files on some systems.
   An off-by-one in the salt generator left the salt string unterminated,
   causing `crypt()` to return NULL and skip writing the password entry

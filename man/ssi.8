@@ -34,23 +34,12 @@
 .Sh SYNOPSIS
 .Nm
 .Sh DESCRIPTION
-This is an external CGI program that provides the same functionality as
-the built-in server-side-includes feature in many HTTP daemons.  It is
-written for use with
-.Nm thttpd
-and
-.Xr merecat 8 ,
-but should be easy to adapt to other systems.
-.Pp
-There are two ways to use this; the modern way of using a
-.Cm .shtml
-pattern in
-.Xr merecat.conf 5
-to trigger the SSI script, which requires enabling the SSI module.  Then
-there is the traditional
-.Nm thttpd
-approach.  We start with the relevant settings needed in
-.Nm merecat.conf :
+This is an external program that provides the same functionality as the
+built-in server-side-includes feature in many HTTP daemons.
+.Xr merecat 8
+runs it for pages that match the pattern of the SSI module, which is
+enabled in
+.Xr merecat.conf 5 :
 .Bd -literal -offset indent
 ssi "**.shtml" {
     enabled  = true
@@ -58,30 +47,14 @@ ssi "**.shtml" {
 }
 .Ed
 .Pp
-The traditional
+The program only runs when the server starts it for such a page.  The
+traditional
 .Nm thttpd
-way runs ssi as a simple CGI script, which requires placing the ssi
-binary in the web server CGI area, and enabling CGI.  Then set up URLs
-with the path to the document to parse as the "pathinfo".  That's the
-part of the URL that comes after the CGI program name.  For example, if
-the URL to this program is:
-.Bd -unfilled -offset left
-
-    http://www.acme.com/cgi-bin/ssi
-
-.Ed
-and the url for the document is:
-.Bd -unfilled -offset left
-
-    http://www.acme.com/users/wecoyote/doc.html
-
-.Ed
-then the compound URL would be:
-.Bd -unfilled -offset left
-
-    http://www.acme.com/cgi-bin/ssi/users/wecoyote/doc.html
-
-.Ed
+way, calling it as a CGI with the document to parse as the path after
+.Pa /cgi-bin/ssi ,
+is not supported.  It let a client have any file below the web root parsed
+and returned, also files the server itself refuses to serve.  For the
+same reason a page cannot be followed by more path.
 .Sh INCLUDE FORMAT
 The format description below is adapted from
 .Aq https://web.archive.org/web/http://hoohoo.ncsa.uiuc.edu/docs/tutorials/includes.html .
@@ -126,11 +99,16 @@ inserted file is parsed recursively, so it can contain
 server-side-include directives too.  This command accepts two tags:
 .Bl -tag -width Ds
 .It Cm virtual
-Gives a virtual path to a document on the server.
+Gives a virtual path to a document on the server.  A path starting with
+a slash is relative to the web root, with virtual hosts that of the
+virtual host.  Other paths are relative to the current directory.
 .It Cm file
-Gives a pathname relative to the current directory. ../ cannot be used
-in this pathname, nor can absolute paths be used.
+Gives a pathname relative to the current directory.  Absolute paths
+cannot be used.
 .El
+.Pp
+Neither tag can use ../ in its value, files outside of the web root
+cannot be included.
 .It Cm echo
 Prints the value of one of the include variables (defined below).  Any
 dates are printed subject to the currently configured timefmt.  The only
@@ -151,9 +129,9 @@ addition to the CGI variable set, the following variables are made
 available:
 .Bl -tag -width Ds
 .It Cm DOCUMENT_NAME
-The current filename.
+The filename of the requested document.
 .It Cm DOCUMENT_URI
-The virtual path to this document (such as /~robm/foo.shtml).
+The virtual path to the requested document (such as /~robm/foo.shtml).
 .It Cm QUERY_STRING_UNESCAPED
 The unescaped version of any search query the client sent.
 .It Cm DATE_LOCAL
