@@ -4,7 +4,7 @@ Change Log
 All relevant changes are documented in this file.
 
 
-[v3.00][] - 2026-09-19
+[v3.00][] - 2026-12-31
 ----------------------
 
 Notable new features: HTTPS support, multiple servers from one process,
@@ -148,7 +148,7 @@ compression using zlib.
   in favor of the `.conf` file.  New option `-P PIDFN` overrides the
   PID file path
 - `SIGUSR1` no longer shuts the server down, it toggles the debug log
-  level.  Use `SIGTERM` or `SIGQUIT` to stop the server
+  level.  Use `SIGTERM` or `SIGINT` to stop the server
 - Apply Debian thttpd `SIGBUS` patch for reading from NFS
 - Add `-I IDENT` command line option to override program identity.
   This change makes it possible to change syslog, PID file name, *and*
@@ -158,8 +158,6 @@ compression using zlib.
 - Allow `.htpasswd` file to be symlinked
 - `.htaccess` and `.htpasswd` now also protect sub-directories, parent
   directories are searched up to the server root
-- Both `.htaccess` and `.htpasswd` support are now opt-in at build
-  time: `--enable-htaccess` and `--enable-htpasswd`
 - DOC: How to use `.htpasswd` and virtual hosts
 - DOC: Added section on how to optimize performance
 - Update MIME types, e.g. Ogg video, 7zip, svg
