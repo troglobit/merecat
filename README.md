@@ -12,19 +12,23 @@ Jef&nbsp;Poskanzer.
 Merecat httpd expands on the features originally offered by thttpd, but
 still has a limited feature set:
 
- - Virtual hosts
- - Basic `.htpassd` and `.htaccess` support
- - URL-traffic-based throttling
  - CGI/1.1
+ - Virtual hosts
  - HTTP/1.1 Keep-alive
+ - URL-traffic-based throttling
  - Built-in gzip deflate using zlib
+ - Basic `.htpasswd` and `.htaccess` support
+ - Custom error pages, also per virtual host
+ - Server-Side Includes (SSI), for `.shtml` pages
+ - User-Agent blocking (`user-agent-deny`), to keep bad bots out
  - HTTPS support using OpenSSL/LibreSSL, works with [Let's Encrypt][]!
  - Dual server support, both HTTP/HTTPS from one process
  - HTTP redirect, to gently redirect from HTTP server to HTTPS
+ - Server `location` rewrites, e.g. for Let's Encrypt HTTP-01 renewals
  - Reverse proxy (`proxy-pass`), to front local app servers like nginx does
  - Native PHP support, using `php-cgi` if enabled in `merecat.conf`
 
-The resulting footprint (~140 kiB) makes it quick and suitable for small
+The resulting footprint (~170 kiB) makes it quick and suitable for small
 and embedded systems!
 
 Merecat is available as free/open source software under the simplified
@@ -61,8 +65,9 @@ New password: *****
 Re-type new password: *****
 ```
 
-Enable this feature, and user home directories, with the `configure`
-script.  See more on this in the [Features](#features) section below.
+The file also protects all sub-directories.  Both this feature and user
+home directories are enabled by default, they can be disabled with the
+`configure` script.  See the [Features](#features) section below.
 
 
 Virtual Hosts
@@ -92,7 +97,7 @@ cgi "/cgi-bin/*|**.cgi" {
 ```
 
 Now the web server root, `/var/www/`, no longer serves files, only
-virtual host directories do, execpt for the shared files in `icons/`,
+virtual host directories do, except for the shared files in `icons/`,
 `cgi-bin/`, and `errors/`.
 
 Merecat scrubs the environment before forking CGI children, so variables
@@ -144,6 +149,17 @@ root@example:/var/www/> for file in `find . -name '*.html' -o -name '*.css'`; do
 This approach is more CPU friendly than letting Merecat "deflate" files
 on the fly, which it otherwise does.
 
+On a busy site you may also need to raise the number of simultaneous
+client connections, which defaults to 1024:
+
+```conf
+max-connections = 4096
+```
+
+Each connection costs a file descriptor, two when proxied to a backend.
+Merecat raises its own descriptor limit to match, but cannot go above
+the hard limit, e.g., `LimitNOFILE` in the systemd unit file.
+
 
 HTTPS Support
 -------------
@@ -153,9 +169,10 @@ can be disabled using `--without-ssl`.  However, to gain access to the
 SSL/TLS settings you also need support for `merecat.conf`, so you must
 install [libConfuse][].  See below for all Build Requirements.
 
-The HTTPS support has SSLv2, SSLv3, and TLSv1 disabled (hard coded) by
-default.  Only TLSv2 and later will be enabled and negotiated on a per
-client basis.
+By default TLSv1.1 is the oldest protocol version a client can negotiate.
+Use the `protocol` setting in the `ssl` section to raise this, e.g., to
+`"TLSv1.2"`.  An HTTPS server also sends an HSTS header with every reply,
+telling browsers to remember the site as HTTPS only.
 
 To set up Merecat for HTTPS the following `/etc/merecat.conf` settings
 must be enabled:
@@ -208,7 +225,7 @@ For a HowTo see:
 ### Self-signed Certificate
 
 To create a self signed certificate and enable perfect forward secrecy,
-PFS, i.e. Diffie-Helman paramters (optional), use the `openssl` tool as
+PFS, i.e. Diffie-Hellman parameters (optional), use the `openssl` tool as
 shown below.  Notice the use of a sub-shell with `openssl.cnf` where
 most of the certificate settings are, and more importantly notice the
 use of `subjectAltName`, or SAN.  The latter is required by most
@@ -223,6 +240,7 @@ root@example:/var/www/> openssl req -x509 -newkey rsa:4096 -nodes    \
              <(printf '[SAN]\nsubjectAltName=DNS:www.acme.com'))
 root@example:/var/www/> openssl dhparam -out certs/dhparm.pem 4096
 ```
+
 
 HTTP Redirect
 -------------
@@ -255,6 +273,71 @@ Supported HTTP redirect codes are: 301, 302, 303, and 307.
 The location setting supports three nginx style variables as shown
 in the example.  Please note the quotes around the pattern, or the
 .conf parser will think the pattern is a C-style comment.
+
+
+Reverse Proxy
+-------------
+
+Merecat can sit in front of local application servers, the way nginx
+often does, and handle HTTPS for them.  A `proxy-pass` rule in a server
+section forwards all matching requests to a backend:
+
+```conf
+server secure {
+    port = 443
+    ssl {
+        certfile = /etc/letsencrypt/live/example.com/fullchain.pem
+        keyfile  = /etc/letsencrypt/live/example.com/privkey.pem
+    }
+
+    proxy-pass "/api/**" {
+        backend = "http://localhost:3000"
+    }
+}
+```
+
+Everything else is served from the web server root as usual.  The
+backend sees the client in the `X-Forwarded-For`, `X-Real-IP`, and
+`X-Forwarded-Proto` headers.
+
+When the backend URL has a path, it replaces the part of the URL that
+matched the pattern.  Here `/app/login` is forwarded as `/login`:
+
+```conf
+    proxy-pass "/app/**" {
+        backend        = "http://localhost:4000/"
+        proxy-redirect = "default"
+    }
+```
+
+The `proxy-redirect` setting rewrites redirects from the backend, so
+`Location: http://localhost:4000/login` reaches the browser as
+`Location: /app/login`.
+
+With virtual hosts, the `host` setting limits a rule to one of them.
+This sends all of `git.example.com` to a backend and leaves the other
+hosts to be served from their directories:
+
+```conf
+virtual-host = true
+
+server secure {
+    port = 443
+    ssl {
+        ...
+    }
+
+    proxy-pass "/**" {
+        host    = "git.example.com"
+        backend = "http://localhost:3000"
+    }
+}
+```
+
+Only plain HTTP backends are supported, and a server section can have
+up to eight rules.  Responses are passed on as they arrive, so event
+streams (SSE) work.  A request body is buffered and limited to 8 MiB.
+See `merecat.conf(5)` for the details.
 
 
 Build Requirements
@@ -340,7 +423,7 @@ very useful comments as well.
 Origin & References
 -------------------
 
-Merecat is a stiched up fork of [sthttpd][] with lots of lost patches
+Merecat is a stitched up fork of [sthttpd][] with lots of lost patches
 found lying around the web.  The sthttpd project in turn is a fork from
 the original [thttpd][] -- the tiny/turbo/throttling HTTP server.
 
