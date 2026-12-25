@@ -45,6 +45,7 @@
 #include "libhttpd.h"
 #include "merecat.h"
 #include "match.h"
+#include "htfile.h"
 
 
 #define ST_GROUND 0
@@ -487,51 +488,46 @@ static int follow_symlinks(char *fn, size_t fnsize)
 	return 0;
 }
 
-/*
-** The directory of the access file that applies to path, if any.  It
-** is the closest one from the directory of path up to the web root.
-*/
-static void htfile_dir(const char *path, const char *htfile, char *dir, size_t len)
+/* The directory of the access file that applies to path, if any */
+static char *htfile_dir(const char *path, const char *htfile)
 {
-	char file[PATH_MAX];
-	struct stat st;
+	char dir[PATH_MAX];
 	char *cp;
 
-	strlcpy(dir, path, len);
-	do {
-		cp = strrchr(dir, '/');
-		if (cp)
-			*cp = '\0';
-		else
-			strlcpy(dir, ".", len);
+	strlcpy(dir, path, sizeof(dir));
+	cp = strrchr(dir, '/');
+	if (!cp)
+		strlcpy(dir, ".", sizeof(dir));
+	else
+		cp[cp == dir] = '\0';
 
-		snprintf(file, sizeof(file), "%s/%s", dir, htfile);
-		if (!lstat(file, &st))
-			return;
-	} while (cp && strcmp(dir, doc_root));
-
-	dir[0] = '\0';
+	return find_htfile(doc_root, dir, htfile);
 }
 
 /*
 ** The client got the page, so it passed the access file that applies
 ** to the page, if any.  That says nothing about another access file.
+** Ours is that of the page, looked up once for each kind of file.
 */
-static int may_access(const char *filename, const char *htfile)
+static int may_access(const char *filename, const char *htfile, char **ours)
 {
-	char theirs[PATH_MAX];
-	char ours[PATH_MAX];
+	char *theirs;
+	int rc;
 
 	if (strstr(filename, htfile))
 		return 0;
 
-	htfile_dir(filename, htfile, theirs, sizeof(theirs));
-	if (!theirs[0])
+	theirs = htfile_dir(filename, htfile);
+	if (!theirs)
 		return 1;
 
-	htfile_dir(doc_file, htfile, ours, sizeof(ours));
+	if (!*ours)
+		*ours = htfile_dir(doc_file, htfile);
 
-	return !strcmp(ours, theirs);
+	rc = *ours && !strcmp(*ours, theirs);
+	free(theirs);
+
+	return rc;
 }
 
 /* Would the server run filename, instead of sending it */
@@ -553,6 +549,7 @@ static int is_script(const char *filename)
 */
 static int open_file(char *filename, char *directive, char *tag, char *val, char *fn, size_t fnsize, struct stat *st)
 {
+	static char *auth_dir, *access_dir;
 	char name[MAX_VALUE];
 	int fd;
 
@@ -562,10 +559,10 @@ static int open_file(char *filename, char *directive, char *tag, char *val, char
 
 	if (follow_symlinks(fn, fnsize) || is_script(fn)
 #ifdef AUTH_FILE
-	    || !may_access(fn, AUTH_FILE)
+	    || !may_access(fn, AUTH_FILE, &auth_dir)
 #endif
 #ifdef ACCESS_FILE
-	    || !may_access(fn, ACCESS_FILE)
+	    || !may_access(fn, ACCESS_FILE, &access_dir)
 #endif
 		) {
 		not_permitted(directive, tag, fn);
