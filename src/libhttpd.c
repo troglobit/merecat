@@ -3512,14 +3512,18 @@ int httpd_parse_request(struct http_conn *hc)
 	if (!hc->skip_redirect && hc->hostdir[0] != '\0' && is_vhost_shared(pi)) {
 		httpd_realloc_str(&hc->expnfilename, &hc->maxexpnfilename, strlen(pi) + 1);
 		strlcpy(hc->expnfilename, pi, hc->maxexpnfilename);
-		httpd_realloc_str(&hc->pathinfo, &hc->maxpathinfo, 1);
-		strlcpy(hc->pathinfo, "", hc->maxpathinfo);
-	} else {
-		httpd_realloc_str(&hc->expnfilename, &hc->maxexpnfilename, strlen(cp) + 1);
-		strlcpy(hc->expnfilename, cp, hc->maxexpnfilename);
-		httpd_realloc_str(&hc->pathinfo, &hc->maxpathinfo, strlen(pi) + 1);
-		strlcpy(hc->pathinfo, pi, hc->maxpathinfo);
+
+		cp = expand_symlinks(hc->expnfilename, &pi, hc->hs->no_symlink_check, 0);
+		if (!cp) {
+			httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
+			return -1;
+		}
 	}
+
+	httpd_realloc_str(&hc->expnfilename, &hc->maxexpnfilename, strlen(cp) + 1);
+	strlcpy(hc->expnfilename, cp, hc->maxexpnfilename);
+	httpd_realloc_str(&hc->pathinfo, &hc->maxpathinfo, strlen(pi) + 1);
+	strlcpy(hc->pathinfo, pi, hc->maxpathinfo);
 
 	/* Remove pathinfo stuff from the original filename too. */
 	if (hc->pathinfo[0] != '\0') {
