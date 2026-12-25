@@ -25,7 +25,7 @@
 .\" CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 .\" ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 .\" THE POSSIBILITY OF SUCH DAMAGE.
-.Dd May 27, 2026
+.Dd Dec 25, 2026
 .Dt MERECAT 8 SMM
 .Os "merecat (3.00)"
 .Sh NAME
@@ -83,14 +83,21 @@ Native PHP support, using php-cgi, if enabled in
 .Xr merecat.conf 5
 .El
 .Pp
-The resulting footprint (~140 kiB) makes Merecat suitable for small and
+The resulting footprint (~170 kiB) makes Merecat suitable for small and
 embedded systems.
 .Sh OPTIONS
 This program follows the usual UNIX command line syntax.  Some options
 are, however, not available when
 .Nm
 is built with support for
-.Pa /etc/merecat.conf .
+.Pa /etc/merecat.conf ,
+which is the default.  Then the options
+.Fl c , d , g , r , S , u ,
+and
+.Fl v ,
+as well as the
+.Ar HOSTNAME
+argument, are replaced by the settings in the configuration file.
 The distributed archive comes with an example configuration file, which
 should be fairly straightforward to comprehend.  For details on the
 available configuration directives, see
@@ -99,10 +106,10 @@ available configuration directives, see
 The options, in their entirety, are as follows:
 .Bl -tag -width Ds
 .It Fl c Ar CGI
-Wildcard pattern for CGI programs.  The config file setting for this
-flag is
-.Cm cgi-pattern = Ar PATTERN .
-The default is
+Wildcard pattern for CGI programs.  In the config file this is the title
+of the
+.Cm cgi Qo Ar PATTERN Qc Cm {}
+section.  The default is
 .Qq Ar **.cgi|/cgi-bin/* .
 .Pp
 For more details, see below.
@@ -121,7 +128,7 @@ looks for
 .Pa /etc/merecat.conf ,
 unless the software has been configured to use a different prefix.
 .Pp
-If the default system coonfiguration file is missing, or if
+If the default system configuration file is missing, or if
 .Nm
 is started with
 .Fl f Ar none ,
@@ -175,13 +182,13 @@ may not yet be set when
 .Nm
 starts.
 .It Fl l Ar LEVEL
-Set log level: none, err, info,
+Set log level: none, err, warning,
 .Ar notice ,
-debug
+info, debug.  The default is notice.
 .It Fl n
 Runs
 .Nm
-in the foreground like a regular program.  Required when when running in
+in the foreground like a regular program.  Required when running in
 a process monitor like Finit or systemd.  This also enables logging of
 errors and warnings to stderr, which can be disabled with
 .Fl s .
@@ -305,12 +312,19 @@ review them for security holes, and is strongly recommended.  If there
 are individual users that you trust, you can enable their directories
 too using the pipe syntax, e.g. "|/jef/**".
 .Pp
-To disable CGI as a security measure, either disable the default
-.Cm CGI_PATTERN
-in
-.Pa merecat.h ,
-or set the configuration file option to the empty string, like this:
-.Cm cgi-pattern = Qq 
+With a configuration file, CGI is disabled until the
+.Cm cgi
+section sets
+.Cm enabled = true ,
+see
+.Xr merecat.conf 5 .
+Without one, i.e., when started with only command line options, CGI
+stays disabled.
+.Pp
+The number of CGI programs that may run at the same time is limited, by
+default to 50.  When the limit is reached new CGI requests get a
+.Qq 503 Service Unavailable .
+A CGI program that runs for longer than 90 seconds is killed.
 .Pp
 Note: the current working directory when a CGI program gets run is the
 directory that the CGI program lives in.  This isn't in the CGI 1.1
@@ -441,9 +455,10 @@ There is no provision for setting a maximum connections/second throttle,
 because throttling a request uses as much CPU as handling it, so there
 would be no point.  There is also no provision for throttling the number
 of simultaneous connections on a per-URL basis.  However you can control
-the overall number of connections for the whole server very simply, by
-setting the operating system's per-process file descriptor limit before
-starting merecat.  Be sure to set the hard limit, not the soft limit.
+the overall number of connections for the whole server with the
+.Cm max-connections
+setting, see
+.Xr merecat.conf 5 .
 .Sh MULTIHOMING
 Multihoming means using one machine to serve multiple hostnames.  For
 instance, if you're an internet provider and you want to let all of your
@@ -563,7 +578,7 @@ A wildcard pattern for the URLs that should require a local referer.
 This is typically just image files, sound files, and so on.  For
 example:
 .Bd -unfilled -offset left
-  urlpat = "**.jpg|**.gif|**.au|**.wav"
+  url-pattern = "**.jpg|**.gif|**.au|**.wav"
 .Ed
 .Pp
 For most sites, that one setting is all you need to enable referer filtering.
@@ -577,6 +592,11 @@ to determine if the host in the referer is local or not.  If not
 specified it defaults to the actual local hostname.
 .El
 .Sh SYMLINKS
+Symbolic link checking is off by default, it is enabled with
+.Fl S ,
+or
+.Cm check-symlinks = true
+in the config file.  When enabled,
 .Nm
 is very picky about symbolic links.  Before delivering any file, it
 first checks each element in the path to see if it is a symbolic link,
@@ -617,13 +637,11 @@ will only let you look at the contents of a directory if its read bit is
 on; but as with data files, this must be the world-read bit, not just
 the group-read bit.
 .Pp
-.Nm
-also wants the execute bit to be *off* for data files.  A file that is
-marked executable but doesn't match the CGI pattern might be a script or
-program that got accidentally left in the wrong directory.  Allowing
-people to fetch the contents of the file might be a security breach, so
-this is prohibited.  Of course if an executable file *does* match the
-CGI pattern, then it just gets run as a CGI.
+The execute bit only matters for files that match the CGI pattern.  Such
+a file is run as a CGI if it is world executable, and refused if it is
+not.  Any other file with the execute bit set is served like a regular
+data file.  This differs from thttpd, which refused them, so make sure
+no scripts or programs are left lying around outside the CGI area.
 .Pp
 In summary, data files should be mode 644 (rw-r--r--), directories
 should be 755 (rwxr-xr-x) if you want to allow indexing and 711
@@ -688,8 +706,11 @@ the default log level.
 .It Cm USR2
 This signal tells
 .Nm
-to generate the statistics syslog messages immediately, instead of
-waiting for the regular hourly update.
+to generate the statistics syslog messages immediately.  The regular
+hourly update is disabled by default, see
+.Cm STATS_TIME
+in
+.Pa merecat.h .
 .El
 .Sh SEE ALSO
 .Xr merecat.conf 5 ,

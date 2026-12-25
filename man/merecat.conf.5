@@ -25,7 +25,7 @@
 .\" CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 .\" ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 .\" THE POSSIBILITY OF SUCH DAMAGE.
-.Dd Mar 15, 2026
+.Dd Dec 25, 2026
 .Dt MERECAT.CONF 5
 .Os "merecat (3.00)"
 .Sh NAME
@@ -50,7 +50,7 @@ character marks the start of a comment to end of line.  The \\ character
 can be used as an escape character.
 .Pp
 .Em Note:
-changes to the configuration file are require a restart of
+changes to the configuration file require a restart of
 .Nm merecat ,
 unlike many other UNIX daemons
 .Cm SIGHUP
@@ -78,7 +78,7 @@ Change web server root to
 or the current directory, if no
 .Ar WEBDIR
 is given as argument.  Chrooting is a security measure and means that
-.Nm
+.Nm merecat
 cannot access files outside it, unless files are bind mounted, or
 similar into the chroot.  Disabled by default.
 .It Cm max-connections = Ar NUM
@@ -86,7 +86,7 @@ Maximum number of simultaneous client connections, default
 .Ar 1024 .
 Each connection costs one file descriptor, two while it is proxied to a
 backend, and at startup
-.Nm
+.Nm merecat
 raises its own
 .Cm RLIMIT_NOFILE
 to match rather than claiming every descriptor the hard limit allows.
@@ -128,7 +128,7 @@ single
 and/or
 .Pa .htaccess
 file.  When unset, which is the default,
-.Nm
+.Nm merecat
 looks for a local
 .Pa .htpasswd
 and
@@ -138,7 +138,8 @@ file, or serves the file without password.
 The hostname to bind to when multihoming.  For more details on this, see
 below discussion.
 .It Cm list-dotfiles = Ar <true | false>
-If dotfiles should be skipped in directory listings.  Disabled by default.
+Show dotfiles in directory listings.  Disabled by default, i.e., files
+with a name starting with a dot are not listed.
 .It Cm local-pattern = Qq Ar PATTERN
 Used with
 .Cm check-referer ,
@@ -148,9 +149,13 @@ for more details.
 .It Cm max-age = Ar SEC
 Controls the global max-age setting, in seconds, set in the HTTP/1.1
 .Qq Ar Cache-Control: max-age
-header, returned with all responses.  The default setting is disabled
-since v2.32 and the user is recommended to use per-resource cache
-control.  See the server location directive for details.
+header, returned with all successful responses and redirects.  The
+default is 0, which disables browser caching:
+.Nm merecat
+then replies with
+.Qq Cache-Control: no-cache,no-store
+and no
+.Qq ETag: .
 .It Cm port = Ar PORT
 The web server Internet port to listen to, defaults to 80, or 443 when
 HTTPS is enabled.  See the
@@ -192,7 +197,7 @@ for more on this.
 .It Cm enabled = Ar <true | false>
 The CGI module is disabled by default.
 .It Cm limit = Ar NUM
-Maximum number of allowed simultaneous CGI programs.  Default 1.
+Maximum number of allowed simultaneous CGI programs.  Default 50.
 .It Cm setenv = Ar { "NAME=value", ... }
 List of environment variables to pass to all CGI programs.  Use this
 to inject custom variables that CGI scripts can read from their environment.
@@ -297,7 +302,7 @@ if you use Let's Encrypt.  Only PEM format is supported.
 .Sy Note:
 This file must be kept private and should not be in the WEBROOT
 directory.
-.It Cm dhfile = Ar /path/th/dhparam.pem
+.It Cm dhfile = Ar /path/to/dhparam.pem
 Optional Diffie-Hellman parameters.  Not secret, unlike the
 .Cm keyfile
 the
@@ -307,13 +312,36 @@ can be published online, if necessary.  Create one like this:
 openssl dhparam -out dhparam.pem 2048
 .Ed
 .El
+.Pp
+An HTTPS server adds a
+.Qq Strict-Transport-Security:
+header (HSTS) to its replies, with a
+.Cm max-age
+of one year.  Browsers then remember the site as HTTPS only.  This is
+not configurable.
+.Pp
+The global
+.Cm ssl
+section only applies when there are no
+.Cm server
+sections.  A server section needs an
+.Cm ssl
+section of its own to enable HTTPS.
 .It Cm }
 .It Cm server Ar name Cm {
 .Bl -tag -offset "" -compact
 .It Cm port = Ar PORT
-Server port to listen to.
+Server port to listen to.  Defaults to 80, or 443 for a server with an
+.Cm ssl
+section.  The global
+.Cm port
+setting is not used by server sections.
+.It Cm hostname = Ar HOSTNAME
+The hostname, or address, this server binds to.  The default is to bind
+to all addresses.
 .It Cm ssl Cm { Ar ... Cm }
-Same as the global settings, above, only for this server.
+Same settings as the global section, above, for this server.  HTTPS is
+only enabled for a server that has this section.
 .It Cm location Qo Ar PATTERN Qc {
 .Bl -tag -offset "" -compact
 .It Cm path = Ar path/to/rewrite
@@ -337,6 +365,11 @@ location "/.well-known/acme-challenge/**" {
 .Ed
 .El
 .It Cm redirect Qo Ar PATTERN Qc {
+Up to 2
+.Cm location
+and 2
+.Cm redirect
+sections may be configured per server.
 .Bl -tag -offset "" -compact
 .It Cm code = Ar CODE
 HTTP redirect code to use, default: 301.  Supported codes are: 301, 302,
@@ -425,9 +458,13 @@ a client request for
 .Qq /api/users/42
 is forwarded as
 .Qq GET /v2/users/42
-to the backend.  If the backend URL has no path (or only
-.Qq / )
-the original request URI is forwarded unchanged.
+to the backend.  A backend URL that is only a trailing slash,
+.Qq http://localhost:3000/ ,
+strips the prefix without adding anything, so the same request is
+forwarded as
+.Qq GET /users/42 .
+If the backend URL has no path at all the original request URI is
+forwarded unchanged.
 .Pp
 Requests are forwarded as HTTP/1.0 with
 .Qq Connection: close .
@@ -541,7 +578,7 @@ proxy-pass rules may be configured per server.
 wrote the famous
 .Nm thttpd
 which
-.Nm
+.Nm merecat
 is based on.
 .An Joachim Wiberg Aq troglobit@gmail.com
 added the .conf file parser and this man page.
