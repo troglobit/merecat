@@ -7,7 +7,7 @@ RUN apk add --no-cache gcc musl-dev make automake autoconf zlib-dev
 
 # Install from GIT
 ADD . /merecat
-RUN cd merecat && ./build.sh && make install-strip && cd .. && rm -rf merecat
+RUN cd merecat && ./docker/build.sh && make install-strip && cd .. && rm -rf merecat
 
 # Alternatively, install from released tarball
 #RUN wget https://ftp.troglobit.com/merecat/merecat-2.32.tar.xz;	\
