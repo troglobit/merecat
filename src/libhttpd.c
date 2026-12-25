@@ -3413,7 +3413,7 @@ int httpd_parse_request(struct http_conn *hc)
 		int i;
 
 		i = strlen(hc->origfilename) - strlen(hc->pathinfo);
-		if (strcmp(&hc->origfilename[i], hc->pathinfo) == 0) {
+		if (i >= 0 && strcmp(&hc->origfilename[i], hc->pathinfo) == 0) {
 			if (i == 0)
 				hc->origfilename[0] = '\0';
 			else
