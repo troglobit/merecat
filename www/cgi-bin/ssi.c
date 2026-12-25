@@ -53,6 +53,7 @@
 #define ST_MINUS2 4
 
 #define ERRMSG_DEFAULT "[an error occurred while processing this directive]"
+#define MAX_DEPTH 8
 
 static char *doc_file;		/* The page, relative to the server directory */
 static char *doc_root;		/* Its web root, which differs with virtual hosts */
@@ -61,18 +62,51 @@ static char *errmsg = NULL;
 static char timefmt[100];
 static int sizefmt;
 
+/* The page and the files it is in the middle of including */
+static struct stat stack[MAX_DEPTH];
+static int depth;
+
 #define SF_BYTES 0
 #define SF_ABBREV 1
 
 static void read_file(char *filename, FILE *fp);
 
 
-static __attribute__ ((format (printf, 2, 3))) void send_response(char *title, char *fmt, ...)
+/* Request headers and the query end up in the page, keep them text */
+static void html_puts(const char *str)
 {
-	va_list ap;
-	char *srv, *host, *port;
+	for (; *str; str++) {
+		switch (*str) {
+		case '<':
+			fputs("&lt;", stdout);
+			break;
+		case '>':
+			fputs("&gt;", stdout);
+			break;
+		case '&':
+			fputs("&amp;", stdout);
+			break;
+		case '"':
+			fputs("&quot;", stdout);
+			break;
+		case '\'':
+			fputs("&#39;", stdout);
+			break;
+		default:
+			putchar(*str);
+			break;
+		}
+	}
+}
 
-	printf("<!DOCTYPE html>\n"
+/* For errors before any of the page is sent, these get their own status */
+static void send_error(char *status, char *reason)
+{
+	char *srv = getenv("SERVER_SOFTWARE");
+
+	printf("Status: %s\n"
+	       "Content-Type: text/html\n\n"
+	       "<!DOCTYPE html>\n"
 	       "<html>\n"
 	       " <head>\n"
 	       "  <title>%s</title>\n"
@@ -82,39 +116,12 @@ static __attribute__ ((format (printf, 2, 3))) void send_response(char *title, c
 	       " <body>\n"
 	       "<div id=\"wrapper\" tabindex=\"-1\">\n"
 	       "<h2>%s</h2>\n"
-	       "<p>\n", title, httpd_css_default(), title);
-
-	va_start(ap, fmt);
-	vprintf(fmt, ap);
-	va_end(ap);
-
-	host = getenv("SERVER_NAME");
-	port = getenv("SERVER_PORT");
-	srv = getenv("SERVER_SOFTWARE");
-	printf("</p>\n"
-	       "<address>%s httpd at %s port %s</address>"
+	       "<p>%s</p>\n"
+	       "<address>", status, status, httpd_css_default(), status, reason);
+	html_puts(srv ? srv : PACKAGE_NAME);
+	printf(" httpd</address>\n"
 	       "</div>\n"
-	       "</body></html>\n", srv, host, port);
-}
-
-static void internal_error(char *reason)
-{
-	char *title = "500 Internal Error";
-
-	send_response(title, "Something unusual went wrong in a server-side "
-		      "includes request:\n"
-		      "<blockquote>\n"
-		      "%s\n"
-		      "</blockquote>\n", reason);
-}
-
-
-static void not_found(char *filename)
-{
-	char *title = "404 Not Found";
-
-	send_response(title, "The requested server-side includes filename, %.256s,\n"
-		      "does not seem to exist.", filename);
+	       "</body></html>\n");
 }
 
 static void show_errmsg(void)
@@ -137,6 +144,14 @@ static void not_permitted(char *directive, char *tag, char *val)
 {
 	syslog(LOG_NOTICE, "The filename requested in the %s %s=%.256s directive, "
 	       "is not allowed.", directive, tag, val);
+	show_errmsg();
+}
+
+
+static void not_nested(char *filename, char *val)
+{
+	syslog(LOG_NOTICE, "The file %s includes %s, which includes itself or "
+	       "is nested more than %d levels deep.", filename, val, MAX_DEPTH);
 	show_errmsg();
 }
 
@@ -437,6 +452,23 @@ static void do_config(char *filename, FILE *fp, char *directive, char *tag, char
 		unknown_tag(filename, directive, tag);
 }
 
+/* Fails for a file that is being included already, and when too deep */
+static int enter_file(struct stat *st)
+{
+	int i;
+
+	if (depth >= MAX_DEPTH)
+		return -1;
+
+	for (i = 0; i < depth; i++) {
+		if (stack[i].st_dev == st->st_dev && stack[i].st_ino == st->st_ino)
+			return -1;
+	}
+	stack[depth++] = *st;
+
+	return 0;
+}
+
 /* Inserts the text of another document into the parsed document. */
 static void do_include(char *filename, FILE *fp, char *directive, char *tag, char *val)
 {
@@ -455,8 +487,14 @@ static void do_include(char *filename, FILE *fp, char *directive, char *tag, cha
 		return;
 	}
 
-	/* An included file can itself include files next to it */
-	read_file(filename2, fp2);
+	if (enter_file(&st)) {
+		not_nested(filename, val);
+	} else {
+		/* An included file can itself include files next to it */
+		read_file(filename2, fp2);
+		depth--;
+	}
+
 	fclose(fp2);
 }
 
@@ -476,15 +514,15 @@ static void do_echo(char *filename, FILE *fp, char *directive, char *tag, char *
 		if (strcmp(val, "DOCUMENT_NAME") == 0) {
 			/* The name of the page, without its directory. */
 			cp = strrchr(doc_file, '/');
-			fputs(cp ? cp + 1 : doc_file, stdout);
+			html_puts(cp ? cp + 1 : doc_file);
 		} else if (strcmp(val, "DOCUMENT_URI") == 0) {
 			/* The virtual path to the page (such as /~robm/foo.shtml). */
-			fputs(doc_uri, stdout);
+			html_puts(doc_uri);
 		} else if (strcmp(val, "QUERY_STRING_UNESCAPED") == 0) {
 			/* The unescaped version of any search query the client sent. */
 			cp = getenv("QUERY_STRING");
 			if (cp)
-				fputs(cp, stdout);
+				html_puts(cp);
 		} else if (strcmp(val, "DATE_LOCAL") == 0) {
 			/* The current date, local time zone. */
 			t = time(NULL);
@@ -503,7 +541,7 @@ static void do_echo(char *filename, FILE *fp, char *directive, char *tag, char *
 			if (!cp)
 				unknown_value(filename, directive, tag, val);
 			else
-				fputs(cp, stdout);
+				html_puts(cp);
 		}
 	}
 }
@@ -753,9 +791,6 @@ int main(int argc, char **argv)
 	else
 		unsetenv("SILENT_ERRORS");
 
-	/* The MIME type has to be text/html. */
-	fputs("Content-type: text/html\n\n", stdout);
-
 	/*
 	** The server sets these, from its own working directory, for a
 	** page it has matched and checked.  A request for this program
@@ -766,16 +801,19 @@ int main(int argc, char **argv)
 	doc_root = getenv("SSI_ROOT");
 	doc_uri  = getenv("SCRIPT_NAME");
 	if (!doc_file || !doc_root || !doc_uri) {
-		internal_error("Not started by the web server for a page of its own.");
+		send_error("403 Forbidden", "This program only runs when the web server starts it for a page.");
 		exit(1);
 	}
 
 	/* Open it. */
 	fp = fopen(doc_file, "r");
-	if (!fp) {
-		not_found(doc_uri);
+	if (!fp || fstat(fileno(fp), &stack[depth++])) {
+		send_error("404 Not Found", "The requested page does not seem to exist.");
 		exit(1);
 	}
+
+	/* The MIME type has to be text/html. */
+	fputs("Content-Type: text/html\n\n", stdout);
 
 	/* Read and handle the file. */
 	read_file(doc_file, fp);

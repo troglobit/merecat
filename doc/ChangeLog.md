@@ -222,6 +222,13 @@ compression using zlib.
   readable, or symlinks out of the server directory when
   `check-symlinks` is enabled.  Also, `..` at the end of a path was
   not caught
+- SSI: `echo` prints `<`, `>`, `&`, `"`, and `'` as HTML entities.  The
+  query string, or a request header like `User-Agent`, was echoed
+  as is, markup included.  The same goes for file names in error pages
+- SSI: fix crash when a page includes itself.  It now gets the error
+  message of the directive, and includes can nest 8 levels deep
+- SSI: errors from `cgi-bin/ssi` itself, like a page that has gone
+  missing, are sent as 403 and 404 instead of 200
 - SSI: `DOCUMENT_NAME` and `DOCUMENT_URI` are those of the requested
   page, also when used in an included file
 - Fix `htpasswd` silently producing empty password files on some systems.

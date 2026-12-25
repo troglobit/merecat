@@ -64,6 +64,17 @@ flastmod:<!--#flastmod file="private.html" -->
 size:<!--#fsize file="part.html" -->
 SHTML
 
+# ssi: pages that include themselves, directly and by way of another
+echo 'self:<!--#include file="self.shtml" -->'   > srv/ssi/self.shtml
+echo 'ping:<!--#include file="pong.shtml" -->'   > srv/ssi/ping.shtml
+echo 'pong:<!--#include file="ping.shtml" -->'   > srv/ssi/pong.shtml
+
+# ssi: what the client sent, echoed back
+cat > srv/ssi/echo.shtml <<'SHTML'
+query:<!--#echo var="QUERY_STRING_UNESCAPED" -->
+agent:<!--#echo var="HTTP_USER_AGENT" -->
+SHTML
+
 # Symlink cgi-bin into the test working directory so merecat's pre-chdir
 # access() check for ssi cgi-path = "cgi-bin/ssi" succeeds.
 ln -sf srv/cgi-bin cgi-bin

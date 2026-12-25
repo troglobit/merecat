@@ -96,7 +96,9 @@ overrides the default;
 .It Cm include
 Inserts the text of another document into the parsed document.  The
 inserted file is parsed recursively, so it can contain
-server-side-include directives too.  This command accepts two tags:
+server-side-include directives too.  A file cannot include itself, not
+by way of another file either, and files can be nested 8 levels deep.
+This command accepts two tags:
 .Bl -tag -width Ds
 .It Cm virtual
 Gives a virtual path to a document on the server.  A path starting with
@@ -126,7 +128,9 @@ and
 Prints the value of one of the include variables (defined below).  Any
 dates are printed subject to the currently configured timefmt.  The only
 valid tag to this command is var, whose value is the name of the
-variable you wish to echo.
+variable you wish to echo.  The characters <, >, &, " and ' in the
+value are printed as HTML entities, since many variables hold what the
+client sent.
 .It Cm fsize
 prints the size of the specified file, subject to the sizefmt parameter
 to the config command.  Valid tags are the same as with the include
