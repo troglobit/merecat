@@ -1,3 +1,31 @@
+merecat (3.00~rc2) unstable; urgency=medium
+
+  * New upstream release candidate.  Changes since 3.00~rc1:
+    - Proxy: pass the response on as it arrives, so event streams (SSE)
+      work, new stream-timeout setting, X-Real-IP is always the peer
+    - Keep-alive: idle connections are kept for five seconds, and a
+      reply without a length closes the connection
+    - New path setting in server sections, to serve the files of a
+      server from its own directory in the web server root
+    - The -c command line option is back, it enables CGI when running
+      without a .conf file
+    - Accept the PATCH method
+    - .htaccess, .htpasswd, and ~user/public_html are enabled by default
+  * Notable fixes:
+    - Fix several memory safety issues in request handling
+    - Fix HSTS header ending up in the body of OPTIONS replies
+    - Reject an encoded NUL in the request path, and a Host header
+      without a host name
+    - Keep location requests inside the path of the location
+    - Apply symlink checking also to the shared icons/ and cgi-bin/
+    - Open files before checking them, found by Coverity Scan
+    - Fix shutdown on SIGTERM and the SIGBUS handler
+  * Documentation: man pages and sample merecat.conf brought in line
+    with the code, new reverse proxy section in the README
+  * Packaging: ChangeLog.md and throttle.conf moved to doc/ upstream
+
+ -- Joachim Wiberg <troglobit@gmail.com>  Fri, 25 Dec 2026 15:35:00 +0100
+
 merecat (3.00~rc1) unstable; urgency=medium
 
   * New upstream release candidate.  Notable changes since v2.31:

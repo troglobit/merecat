@@ -187,6 +187,12 @@ compression using zlib.
 - Fix #54: reject requests with an encoded NUL (`%00`) in the path with
   400 Bad Request.  The path was cut at the NUL, so `file.txt%00.png`
   served `file.txt`
+- Fix #55: out-of-bounds read with virtual hosts when a request has
+  path info longer than its file name, and in the Basic authentication
+  decoder on bytes above 127.  The latter by Vlad George Iftode
+- Apply symlink checking also to files in the shared `icons/` and
+  `cgi-bin/` of virtual hosts, and fix 500 for a shared CGI called with
+  path info
 - Fix five second delay for clients asking for `Connection: keep-alive`
   on replies without a `Content-Length`: files compressed on the fly,
   error pages, and directory listings.  Such a reply ends where the
@@ -207,8 +213,8 @@ compression using zlib.
   stdin could be reused for a socket
 - Report startup errors before daemonizing, e.g. invalid config or
   port already in use, instead of detaching first and dying silently
-- Fix check/use race on `.htaccess` and `.htpasswd` files, found by
-  Coverity
+- Fix check/use race on `.htaccess` and `.htpasswd` files, and on the
+  files being served, found by Coverity
 - Return 404 instead of 403 for `.htaccess` and `.htpasswd` probes,
   and for missing files, to not advertise what exists
 - Validate `X-Forwarded-For` before trusting it for logging, skip
@@ -292,7 +298,7 @@ The "it works now" release.
 Initial release.  Based on [sthttpd][] master, 2015-07-22.
 
 [UNRELEASED]: https://github.com/troglobit/merecat/compare/v2.31...HEAD
-[v3.00]:       https://github.com/troglobit/merecat/compare/v2.31...v3.00
+[v3.00]:      https://github.com/troglobit/merecat/compare/v2.31...v3.00
 [v2.31]:      https://github.com/troglobit/merecat/compare/v2.30...v2.31
 [v2.30]:      https://github.com/troglobit/merecat/compare/v2.29...v2.30
 [sthttpd]:    https://github.com/blueness/sthttpd/
