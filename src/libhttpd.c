@@ -1203,6 +1203,30 @@ void httpd_realloc_str(char **str, size_t *curr_len, size_t new_len)
 	}
 }
 
+/* Like httpd_realloc_str(), for hc->read_buf when the request is already parsed. */
+void httpd_realloc_read_buf(struct http_conn *hc, size_t new_len)
+{
+	char **field[] = {
+		&hc->encodedurl, &hc->protocol, &hc->referer, &hc->useragent,
+		&hc->acceptl, &hc->cookie, &hc->contenttype, &hc->hdrhost,
+		&hc->authorization, &hc->hostname,
+	};
+	size_t offset[NELEMS(field)];
+	size_t old_size = hc->read_size;
+	size_t i;
+
+	for (i = 0; i < NELEMS(field); i++)
+		offset[i] = (uintptr_t)*field[i] - (uintptr_t)hc->read_buf;
+
+	httpd_realloc_str(&hc->read_buf, &hc->read_size, new_len);
+
+	/* Unset fields are NULL or string constants, their offset is out of range */
+	for (i = 0; i < NELEMS(field); i++) {
+		if (offset[i] <= old_size)
+			*field[i] = hc->read_buf + offset[i];
+	}
+}
+
 
 static void send_response(struct http_conn *hc, int status, char *title, const char *extraheads, char *form, char *arg)
 {

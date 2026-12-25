@@ -419,6 +419,9 @@ extern char *httpd_method_str(int method);
 /* Reallocate a string. */
 extern void httpd_realloc_str(char **str, size_t *curr_len, size_t new_len);
 
+/* Reallocate the read buffer of a parsed request. */
+extern void httpd_realloc_read_buf(struct http_conn *hc, size_t new_len);
+
 /* Format a network socket to a string representation. */
 extern char *httpd_ntoa(sockaddr_t *sa);
 

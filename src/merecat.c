@@ -1696,8 +1696,7 @@ again:
 					return;
 				}
 				if (hc->read_idx - hc->checked_idx < hc->contentlength) {
-					httpd_realloc_str(&hc->read_buf, &hc->read_size,
-							  hc->checked_idx + hc->contentlength);
+					httpd_realloc_read_buf(hc, hc->checked_idx + hc->contentlength);
 					c->conn_state = CNST_PROXY_BODY;
 					return;
 				}
