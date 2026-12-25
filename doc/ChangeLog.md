@@ -125,6 +125,23 @@ compression using zlib.
   - Add support for SSI pattern matching, run cgi-bin/ssi if `**.shtml`
   - Add support for silencing default SSI `errmsg`
   - Add support for looking for `index.shtml` index file
+  - New directives: `set`, `printenv`, and `if`, `elif`, `else`, and
+    `endif` with string comparison, regular expressions, `&&`, `||`,
+    `!`, and parentheses, see `ssi(8)` for details:
+
+    ```
+    <!--#set var="lang" value="sv" -->
+    <!--#if expr="$lang = sv && $HTTP_USER_AGENT != /bot/" -->
+      <!--#include file="hej-$lang.html" -->
+    <!--#endif -->
+    ```
+
+  - Variables, `$NAME` and `${NAME}`, can be used in the value of
+    `set`, in expressions, and in the file name of `include`, `fsize`,
+    and `flastmod`
+  - New `encoding` tag for `echo`: `entity` (default), `url`, or `none`
+  - `echo` prints `(none)` for a variable that is not set, instead of
+    the error message
   - `cgi-bin/ssi` only runs when the server starts it for a page that
     matches the `ssi` pattern.  The thttpd way of calling it as a CGI,
     `/cgi-bin/ssi/path/to/doc.html`, is no longer supported.  It let a

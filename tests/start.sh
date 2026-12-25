@@ -78,6 +78,35 @@ two:<!--#echo var="SERVER_PORT" var="SERVER_PORT" -->
 SHTML
 printf 'long:<!--#echo var="%s" -->:after\n' "$(head -c 5000 /dev/zero | tr '\0' x)" >> srv/ssi/format.shtml
 
+# ssi: variables and conditions
+echo '<!--#set var="part" value="from-$name" -->' > srv/ssi/setter.html
+cat > srv/ssi/vars.shtml <<'SHTML'
+<!--#set var="name" value="a<b" -->
+entity:<!--#echo var="name" -->
+none:<!--#echo encoding="none" var="name" -->
+url:<!--#echo encoding="url" var="name" -->
+unset:<!--#echo var="no_such_variable" -->
+<!--#set var="both" value="${name}/$SERVER_PORT \$1" -->
+expand:<!--#echo encoding="none" var="both" -->
+<!--#set var="file" value="part" -->
+include:<!--#include file="$file.html" -->
+<!--#include file="setter.html" -->
+shared:<!--#echo encoding="none" var="part" -->
+SHTML
+cat > srv/ssi/if.shtml <<'SHTML'
+set:<!--#if expr="$SERVER_PORT" -->yes<!--#else -->no<!--#endif -->
+unset:<!--#if expr="$no_such_variable" -->yes<!--#else -->no<!--#endif -->
+elif:<!--#if expr="a = b" -->if<!--#elif expr="c != d" -->elif<!--#else -->else<!--#endif -->
+logic:<!--#if expr="(a = b || c == c) && !(d > e)" -->yes<!--#else -->no<!--#endif -->
+regex:<!--#if expr="$QUERY_STRING = /^id=[0-9]+$/" -->number<!--#else -->other<!--#endif -->
+quoted:<!--#if expr="$QUERY_STRING_UNESCAPED = 'a || b'" -->same<!--#else -->differs<!--#endif -->
+nested:<!--#if expr="" -->A<!--#if expr="x" -->B<!--#endif -->C<!--#else -->D<!--#if expr="x" -->E<!--#endif -->F<!--#endif -->
+hidden:<!--#if expr="a = b" --><!--#include file="secret.txt" --><!--#echo var="SERVER_PORT" --><!--#endif -->:
+stray:<!--#endif -->
+open:<!--#if expr="x" -->to the end
+SHTML
+echo '<!--#set var="mine" value="<1>" --><!--#printenv -->' > srv/ssi/printenv.shtml
+
 # ssi: what the client sent, echoed back
 cat > srv/ssi/echo.shtml <<'SHTML'
 query:<!--#echo var="QUERY_STRING_UNESCAPED" -->

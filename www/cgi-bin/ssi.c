@@ -31,8 +31,8 @@
 #include <ctype.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <regex.h>
 #include <stdio.h>
-#include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 #include <syslog.h>
@@ -48,17 +48,22 @@
 
 
 #define ST_GROUND 0
-#define ST_LESSTHAN 1
-#define ST_BANG 2
-#define ST_MINUS1 3
-#define ST_MINUS2 4
+#define ST_MINUS1 1
+#define ST_MINUS2 2
 
 #define ERRMSG_DEFAULT "[an error occurred while processing this directive]"
 #define MAX_DEPTH 8
+#define MAX_IF 16
+#define MAX_VARS 64
+#define MAX_VALUE 1024
+#define MAX_NAME 64
 
 static char *doc_file;		/* The page, relative to the server directory */
 static char *doc_root;		/* Its web root, which differs with virtual hosts */
 static char *doc_uri;
+static char *pattern_cgi;
+static char *pattern_php;
+static int check_symlinks;
 static char *errmsg = NULL;
 static char timefmt[100];
 static int sizefmt;
@@ -67,10 +72,34 @@ static int sizefmt;
 static struct stat stack[MAX_DEPTH];
 static int depth;
 
+/* Variables of the set directive */
+static struct {
+	char *name;
+	char *value;
+} vars[MAX_VARS];
+static int nvars;
+
+/* Open if directives, and if the page is printed where we are */
+static struct {
+	int outer;		/* Was printing when the if started */
+	int done;		/* A branch has been taken */
+} ifs[MAX_IF];
+static int nif;			/* Counts on past MAX_IF, to tell their endif */
+static int if_base;		/* Those below belong to an including file */
+static int printing = 1;
+
+/* How echo prints, and the variable of set, for the tags that follow */
+enum { ENC_ENTITY, ENC_URL, ENC_NONE };
+static int encoding;
+static char *set_name;
+
+extern char **environ;
+
 #define SF_BYTES 0
 #define SF_ABBREV 1
 
 static void read_file(char *filename, FILE *fp);
+static const char *fmt_time(time_t t, int gmt);
 
 
 /* Request headers and the query end up in the page, keep them text */
@@ -203,6 +232,167 @@ static int has_dotdot(const char *path)
 	return 0;
 }
 
+/* Decodes the %XX of a URL, in place */
+static void unescape(char *str)
+{
+	char *dst = str;
+	char hex[3] = "";
+
+	for (; *str; str++) {
+		if (str[0] == '%' && isxdigit((unsigned char)str[1]) && isxdigit((unsigned char)str[2])) {
+			hex[0] = str[1];
+			hex[1] = str[2];
+			*dst = (char)strtol(hex, NULL, 16);
+			if (*dst) {
+				str += 2;
+				dst++;
+				continue;
+			}
+		}
+		*dst++ = *str;
+	}
+	*dst = '\0';
+}
+
+/* The include variables, those that are not in the environment */
+static const char *special[] = {
+	"DATE_GMT", "DATE_LOCAL", "DOCUMENT_NAME", "DOCUMENT_URI",
+	"LAST_MODIFIED", "QUERY_STRING_UNESCAPED",
+};
+
+static const char *get_special(const char *name)
+{
+	static char *query;
+	const char *cp;
+
+	if (!strcmp(name, "DATE_GMT"))
+		return fmt_time(time(NULL), 1);
+	if (!strcmp(name, "DATE_LOCAL"))
+		return fmt_time(time(NULL), 0);
+	if (!strcmp(name, "DOCUMENT_NAME")) {
+		/* The name of the page, without its directory. */
+		cp = strrchr(doc_file, '/');
+		return cp ? cp + 1 : doc_file;
+	}
+	if (!strcmp(name, "DOCUMENT_URI"))
+		return doc_uri;
+	if (!strcmp(name, "LAST_MODIFIED"))
+		return fmt_time(stack[0].st_mtime, 0);
+	if (!strcmp(name, "QUERY_STRING_UNESCAPED")) {
+		cp = getenv("QUERY_STRING");
+		if (!query && cp) {
+			query = strdup(cp);
+			if (query)
+				unescape(query);
+		}
+		return query ? query : "";
+	}
+
+	return NULL;
+}
+
+static int find_var(const char *name)
+{
+	int i;
+
+	for (i = 0; i < nvars; i++) {
+		if (!strcmp(vars[i].name, name))
+			break;
+	}
+
+	return i;
+}
+
+/* What the page has set comes first, then our own, then the environment */
+static const char *get_var(const char *name)
+{
+	const char *val;
+	int i;
+
+	i = find_var(name);
+	if (i < nvars)
+		return vars[i].value;
+
+	val = get_special(name);
+	if (val)
+		return val;
+
+	return getenv(name);
+}
+
+static int set_var(const char *name, const char *value)
+{
+	char *val;
+	int i;
+
+	i = find_var(name);
+	if (i == MAX_VARS)
+		return -1;
+
+	val = strdup(value);
+	if (!val)
+		return -1;
+
+	if (i == nvars) {
+		vars[i].name = strdup(name);
+		if (!vars[i].name) {
+			free(val);
+			return -1;
+		}
+		nvars++;
+	}
+	free(vars[i].value);
+	vars[i].value = val;
+
+	return 0;
+}
+
+/*
+** Copies str with every $NAME and ${NAME} replaced by the value of that
+** variable, nothing if it is not set.  A \$ is a plain dollar sign.
+*/
+static void expand(const char *str, char *buf, size_t len)
+{
+	const char *val, *cp;
+	char name[MAX_NAME];
+	size_t n = 0;
+	size_t i;
+	int brace;
+
+	while (*str && n < len - 1) {
+		if (str[0] == '\\' && str[1] == '$') {
+			buf[n++] = '$';
+			str += 2;
+			continue;
+		}
+
+		if (str[0] != '$') {
+			buf[n++] = *str++;
+			continue;
+		}
+
+		brace = str[1] == '{';
+		cp = &str[1 + brace];
+		for (i = 0; (isalnum((unsigned char)*cp) || *cp == '_') && i < sizeof(name) - 1; i++)
+			name[i] = *cp++;
+		name[i] = '\0';
+
+		/* Not the name of a variable, a dollar sign like any other */
+		if (i == 0 || (brace && *cp != '}')) {
+			buf[n++] = *str++;
+			continue;
+		}
+		str = cp + brace;
+
+		val = get_var(name);
+		buf[n] = '\0';
+		n = strlcat(buf, val ? val : "", len);
+		if (n >= len)
+			n = len - 1;
+	}
+	buf[n] = '\0';
+}
+
 /*
 ** Drops empty and . components, in place.  A name can then be written
 ** in one way only, the one the patterns of the server are written for.
@@ -279,7 +469,7 @@ static int follow_symlinks(char *fn, size_t fnsize)
 	char cwd[PATH_MAX];
 	size_t len;
 
-	if (!getenv("CHECK_SYMLINKS"))
+	if (!check_symlinks)
 		return 0;
 
 	if (!realpath(fn, real) || !getcwd(cwd, sizeof(cwd)))
@@ -353,7 +543,7 @@ static int is_script(const char *filename)
 	if (strcmp(doc_root, ".") && !strncmp(filename, doc_root, len) && filename[len] == '/')
 		filename += len + 1;
 
-	return match(getenv("CGI_PATTERN"), filename) || match(getenv("PHP_PATTERN"), filename);
+	return match(pattern_cgi, filename) || match(pattern_php, filename);
 }
 
 /*
@@ -363,9 +553,11 @@ static int is_script(const char *filename)
 */
 static int open_file(char *filename, char *directive, char *tag, char *val, char *fn, size_t fnsize, struct stat *st)
 {
+	char name[MAX_VALUE];
 	int fd;
 
-	if (get_filename(filename, directive, tag, val, fn, fnsize) < 0)
+	expand(val, name, sizeof(name));
+	if (get_filename(filename, directive, tag, name, fn, fnsize) < 0)
 		return -1;
 
 	if (follow_symlinks(fn, fnsize) || is_script(fn)
@@ -397,18 +589,21 @@ static int open_file(char *filename, char *directive, char *tag, char *val, char
 }
 
 
-static void show_time(time_t t, int gmt)
+/* A time in the timefmt of the page, good until the next call */
+static const char *fmt_time(time_t t, int gmt)
 {
+	static char buf[500];
 	struct tm *tm;
-	char tbuf[500];
 
 	if (gmt)
 		tm = gmtime(&t);
 	else
 		tm = localtime(&t);
 
-	if (strftime(tbuf, sizeof(tbuf), timefmt, tm) > 0)
-		fputs(tbuf, stdout);
+	if (!tm || !strftime(buf, sizeof(buf), timefmt, tm))
+		buf[0] = '\0';
+
+	return buf;
 }
 
 
@@ -449,7 +644,7 @@ static void show_size(long long size)
 **     (formatted as 1,234,567), or abbrev for an abbreviated version
 **     displaying the number of kilobytes or megabytes the file occupies.
 */
-static void do_config(char *filename, FILE *fp, char *directive, char *tag, char *val)
+static void do_config(char *filename, char *directive, char *tag, char *val)
 {
 	if (strcmp(tag, "timefmt") == 0) {
 		strlcpy(timefmt, val, sizeof(timefmt));
@@ -485,7 +680,7 @@ static int enter_file(struct stat *st)
 }
 
 /* Inserts the text of another document into the parsed document. */
-static void do_include(char *filename, FILE *fp, char *directive, char *tag, char *val)
+static void do_include(char *filename, char *directive, char *tag, char *val)
 {
 	char filename2[PATH_MAX];
 	struct stat st;
@@ -513,83 +708,62 @@ static void do_include(char *filename, FILE *fp, char *directive, char *tag, cha
 	fclose(fp2);
 }
 
-/* Decodes the %XX of a URL, in place */
-static void unescape(char *str)
+/* For a value that goes into a URL, all but the unreserved and / */
+static void url_puts(const char *str)
 {
-	char *dst = str;
-	char hex[3] = "";
-
 	for (; *str; str++) {
-		if (str[0] == '%' && isxdigit((unsigned char)str[1]) && isxdigit((unsigned char)str[2])) {
-			hex[0] = str[1];
-			hex[1] = str[2];
-			*dst = (char)strtol(hex, NULL, 16);
-			if (*dst) {
-				str += 2;
-				dst++;
-				continue;
-			}
-		}
-		*dst++ = *str;
+		if (isalnum((unsigned char)*str) || strchr("-_.~/", *str))
+			putchar(*str);
+		else
+			printf("%%%02X", (unsigned char)*str);
 	}
-	*dst = '\0';
 }
 
 /* Prints the value of one of the include variables.  Any dates are
-** printed subject to the currently configured timefmt.  The only valid
-** tag is var, whose value is the name of the variable you wish to echo.
+** printed subject to the currently configured timefmt.  The var tag
+** has the name of the variable, and the encoding tag says how to
+** print the variables after it in the same directive.
 */
-static void do_echo(char *filename, FILE *fp, char *directive, char *tag, char *val)
+static void do_echo(char *filename, char *directive, char *tag, char *val)
 {
-	struct stat sb;
-	char *cp;
-	time_t t;
+	const char *str;
 
-	if (strcmp(tag, "var") != 0)
+	if (strcmp(tag, "encoding") == 0) {
+		if (strcmp(val, "none") == 0)
+			encoding = ENC_NONE;
+		else if (strcmp(val, "url") == 0)
+			encoding = ENC_URL;
+		else if (strcmp(val, "entity") == 0)
+			encoding = ENC_ENTITY;
+		else
+			unknown_value(filename, directive, tag, val);
+		return;
+	}
+
+	if (strcmp(tag, "var") != 0) {
 		unknown_tag(filename, directive, tag);
-	else {
-		if (strcmp(val, "DOCUMENT_NAME") == 0) {
-			/* The name of the page, without its directory. */
-			cp = strrchr(doc_file, '/');
-			html_puts(cp ? cp + 1 : doc_file);
-		} else if (strcmp(val, "DOCUMENT_URI") == 0) {
-			/* The virtual path to the page (such as /~robm/foo.shtml). */
-			html_puts(doc_uri);
-		} else if (strcmp(val, "QUERY_STRING_UNESCAPED") == 0) {
-			/* The unescaped version of any search query the client sent. */
-			cp = getenv("QUERY_STRING");
-			if (cp)
-				cp = strdup(cp);
-			if (cp) {
-				unescape(cp);
-				html_puts(cp);
-				free(cp);
-			}
-		} else if (strcmp(val, "DATE_LOCAL") == 0) {
-			/* The current date, local time zone. */
-			t = time(NULL);
-			show_time(t, 0);
-		} else if (strcmp(val, "DATE_GMT") == 0) {
-			/* Same as DATE_LOCAL but in Greenwich mean time. */
-			t = time(NULL);
-			show_time(t, 1);
-		} else if (strcmp(val, "LAST_MODIFIED") == 0) {
-			/* The last modification date of the current document. */
-			if (fstat(fileno(fp), &sb) >= 0)
-				show_time(sb.st_mtime, 0);
-		} else {
-			/* Try an environment variable. */
-			cp = getenv(val);
-			if (!cp)
-				unknown_value(filename, directive, tag, val);
-			else
-				html_puts(cp);
-		}
+		return;
+	}
+
+	str = get_var(val);
+	if (!str)
+		str = "(none)";
+
+	switch (encoding) {
+	case ENC_NONE:
+		fputs(str, stdout);
+		break;
+	case ENC_URL:
+		url_puts(str);
+		break;
+	default:
+		html_puts(str);
+		break;
 	}
 }
 
 /* Prints the size of the specified file. */
-static void do_fsize(char *filename, FILE *fp, char *directive, char *tag, char *val)
+static void do_fsize(char *filename, char *directive, char *tag, char *val)
 {
 	char filename2[PATH_MAX];
 	struct stat st;
@@ -604,7 +778,7 @@ static void do_fsize(char *filename, FILE *fp, char *directive, char *tag, char 
 }
 
 /* Prints the last modification date of the specified file. */
-static void do_flastmod(char *filename, FILE *fp, char *directive, char *tag, char *val)
+static void do_flastmod(char *filename, char *directive, char *tag, char *val)
 {
 	char filename2[PATH_MAX];
 	struct stat st;
@@ -615,23 +789,391 @@ static void do_flastmod(char *filename, FILE *fp, char *directive, char *tag, ch
 		return;
 
 	close(fd);
-	show_time(st.st_mtime, 0);
+	fputs(fmt_time(st.st_mtime, 0), stdout);
 }
 
+/* Sets the variable of the var tag to the value of the value tag. */
+static void do_set(char *filename, char *directive, char *tag, char *val)
+{
+	char value[MAX_VALUE];
 
-static void parse(char *filename, FILE *fp, char *str)
+	if (strcmp(tag, "var") == 0) {
+		set_name = val;
+	} else if (strcmp(tag, "value") != 0) {
+		unknown_tag(filename, directive, tag);
+	} else if (!set_name || !set_name[0]) {
+		unknown_value(filename, directive, tag, val);
+	} else {
+		expand(val, value, sizeof(value));
+		if (set_var(set_name, value))
+			unknown_value(filename, directive, "var", set_name);
+	}
+}
+
+static void show_var(const char *name, const char *value)
+{
+	html_puts(name);
+	putchar('=');
+	html_puts(value);
+	putchar('\n');
+}
+
+/* Prints all variables, one per line.  What the page has set comes first. */
+static void do_printenv(char *filename, char *directive, char *tag, char *val)
+{
+	char name[MAX_NAME];
+	size_t len;
+	char **env;
+	int i;
+
+	if (tag[0]) {
+		unknown_tag(filename, directive, tag);
+		return;
+	}
+
+	for (i = 0; i < nvars; i++)
+		show_var(vars[i].name, vars[i].value);
+
+	for (i = 0; i < (int)NELEMS(special); i++) {
+		if (find_var(special[i]) == nvars)
+			show_var(special[i], get_special(special[i]));
+	}
+
+	for (env = environ; *env; env++) {
+		len = strcspn(*env, "=");
+		if (len >= sizeof(name) || (*env)[len] != '=')
+			continue;
+
+		memcpy(name, *env, len);
+		name[len] = '\0';
+		if (find_var(name) == nvars)
+			show_var(name, &(*env)[len + 1]);
+	}
+}
+
+/*
+** The expr of if and elif.  Variables are expanded one string at a
+** time, after the expression is split up, so that a value from the
+** client is never read as an operator.
+**
+**   expr    := and { "||" and }
+**   and     := not { "&&" not }
+**   not     := "!" not | "(" expr ")" | test
+**   test    := string [ op string ] | string ( "=" | "!=" ) "/" regex "/"
+**   op      := "=" | "==" | "!=" | "<" | "<=" | ">" | ">="
+**   string  := word | "'" any text "'"
+**
+** A string by itself is true if it is not empty.
+*/
+enum {
+	T_END, T_STR, T_LPAREN, T_RPAREN, T_NOT, T_AND, T_OR,
+	T_EQ, T_NE, T_LT, T_LE, T_GT, T_GE,		/* Compare, keep last */
+};
+
+#define EXPR_SPACE " \t\r\n"
+#define EXPR_NEST  32
+
+static const char *expr;		/* What is left to read */
+static char expr_str[MAX_VALUE];	/* The string of a T_STR */
+static int expr_tok;
+static int expr_err;
+static int expr_nest;
+
+static int expr_or(void);
+
+/* The next len characters are a string, plus a closing quote if quoted */
+static void expr_string(size_t len, int quoted)
+{
+	char raw[MAX_VALUE];
+
+	if (len >= sizeof(raw) || (quoted && expr[len] != '\'')) {
+		expr_tok = T_END;
+		expr_err = 1;
+		return;
+	}
+
+	memcpy(raw, expr, len);
+	raw[len] = '\0';
+	expr += len + quoted;
+	expand(raw, expr_str, sizeof(expr_str));
+	expr_tok = T_STR;
+}
+
+static void expr_next(void)
+{
+	size_t len;
+
+	expr += strspn(expr, EXPR_SPACE);
+	len = 1 + (expr[0] && expr[1] == '=');
+	switch (expr[0]) {
+	case '\0':
+		expr_tok = T_END;
+		return;
+	case '(':
+		expr_tok = T_LPAREN;
+		len = 1;
+		break;
+	case ')':
+		expr_tok = T_RPAREN;
+		len = 1;
+		break;
+	case '!':
+		expr_tok = len == 2 ? T_NE : T_NOT;
+		break;
+	case '=':
+		expr_tok = T_EQ;
+		break;
+	case '<':
+		expr_tok = len == 2 ? T_LE : T_LT;
+		break;
+	case '>':
+		expr_tok = len == 2 ? T_GE : T_GT;
+		break;
+	case '&':
+	case '|':
+		if (expr[1] != expr[0]) {
+			expr_tok = T_END;
+			expr_err = 1;
+			return;
+		}
+		expr_tok = expr[0] == '&' ? T_AND : T_OR;
+		len = 2;
+		break;
+	case '\'':
+		expr++;
+		expr_string(strcspn(expr, "'"), 1);
+		return;
+	default:
+		expr_string(strcspn(expr, EXPR_SPACE "()!=<>&|"), 0);
+		return;
+	}
+	expr += len;
+}
+
+/*
+** A /regex/ next in the expression, copied to buf without the slashes.
+** It ends with the expression, a space, or one of ) & and |, to tell
+** it from a path like /dir/file.
+*/
+static int expr_regex(char *buf, size_t len)
+{
+	const char *cp = expr + strspn(expr, EXPR_SPACE);
+	size_t n = 0;
+
+	if (*cp != '/')
+		return 0;
+
+	for (cp++; *cp && *cp != '/'; cp++) {
+		if (cp[0] == '\\' && cp[1] == '/')
+			cp++;
+		if (n < len - 1)
+			buf[n++] = *cp;
+	}
+	buf[n] = '\0';
+
+	if (*cp != '/' || !strchr(EXPR_SPACE ")&|", cp[1]))
+		return 0;
+	expr = cp + 1;
+
+	return 1;
+}
+
+static int expr_test(void)
+{
+	char lhs[MAX_VALUE];
+	regex_t re;
+	int op, rc;
+
+	if (expr_tok != T_STR) {
+		expr_err = 1;
+		return 0;
+	}
+	strlcpy(lhs, expr_str, sizeof(lhs));
+	expr_next();
+
+	op = expr_tok;
+	if (op < T_EQ)
+		return lhs[0] != '\0';
+
+	if ((op == T_EQ || op == T_NE) && expr_regex(expr_str, sizeof(expr_str))) {
+		if (regcomp(&re, expr_str, REG_EXTENDED | REG_NOSUB)) {
+			expr_err = 1;
+			return 0;
+		}
+		rc = regexec(&re, lhs, 0, NULL, 0);
+		regfree(&re);
+		expr_next();
+
+		return (op == T_EQ) == (rc == 0);
+	}
+
+	expr_next();
+	if (expr_tok != T_STR) {
+		expr_err = 1;
+		return 0;
+	}
+	rc = strcmp(lhs, expr_str);
+	expr_next();
+
+	switch (op) {
+	case T_EQ:
+		return rc == 0;
+	case T_NE:
+		return rc != 0;
+	case T_LT:
+		return rc < 0;
+	case T_LE:
+		return rc <= 0;
+	case T_GT:
+		return rc > 0;
+	default:
+		return rc >= 0;
+	}
+}
+
+static int expr_not(void)
+{
+	int rc;
+
+	if (expr_tok != T_NOT && expr_tok != T_LPAREN)
+		return expr_test();
+
+	/* A long row of ( or ! would otherwise run us out of stack */
+	if (++expr_nest > EXPR_NEST) {
+		expr_err = 1;
+		return 0;
+	}
+
+	if (expr_tok == T_NOT) {
+		expr_next();
+		rc = !expr_not();
+	} else {
+		expr_next();
+		rc = expr_or();
+		if (expr_tok != T_RPAREN)
+			expr_err = 1;
+		expr_next();
+	}
+	expr_nest--;
+
+	return rc;
+}
+
+static int expr_and(void)
+{
+	int rc = expr_not();
+
+	while (expr_tok == T_AND) {
+		expr_next();
+		rc &= expr_not();
+	}
+
+	return rc;
+}
+
+static int expr_or(void)
+{
+	int rc = expr_and();
+
+	while (expr_tok == T_OR) {
+		expr_next();
+		rc |= expr_and();
+	}
+
+	return rc;
+}
+
+/* An expression that cannot be read is false, with the error message */
+static int eval(char *filename, char *directive, char *tag, char *val)
+{
+	int rc;
+
+	if (strcmp(tag, "expr") != 0) {
+		unknown_tag(filename, directive, tag);
+		return 0;
+	}
+
+	expr = val;
+	expr_err = 0;
+	expr_nest = 0;
+	expr_next();
+	rc = expr_or();
+	if (expr_err || expr_tok != T_END) {
+		unknown_value(filename, directive, tag, val);
+		return 0;
+	}
+
+	return rc;
+}
+
+/* The next part of an if is printed when no part before it was */
+static void if_branch(int cond)
+{
+	printing = !ifs[nif - 1].done && cond;
+	ifs[nif - 1].done |= printing;
+}
+
+/*
+** Prints what follows, up to the next elif, else, or endif, when expr
+** is true.  An if started in another file is not ours to continue.
+*/
+static void do_if(char *filename, char *directive, char *tag, char *val)
+{
+	if (strcmp(directive, "if") == 0) {
+		if (nif++ >= MAX_IF) {
+			unknown_directive(filename, "if, too many levels of");
+			return;
+		}
+
+		/* Nothing in an if that is not printed is, mark it as done */
+		ifs[nif - 1].outer = printing;
+		ifs[nif - 1].done = !printing;
+	} else if (nif > MAX_IF) {
+		nif -= strcmp(directive, "endif") == 0;
+		return;
+	} else if (nif == if_base) {
+		unknown_directive(filename, directive);
+		return;
+	}
+
+	if (strcmp(directive, "endif") == 0)
+		printing = ifs[--nif].outer;
+	else if (strcmp(directive, "else") == 0)
+		if_branch(1);
+	else if (ifs[nif - 1].done)
+		printing = 0;
+	else
+		if_branch(eval(filename, directive, tag, val));
+}
+
+#define D_ALWAYS 1		/* Also where an if has turned printing off */
+#define D_ONCE   2		/* Not once per tag, there may be none */
+
+static const struct {
+	const char *name;
+	void (*run)(char *filename, char *directive, char *tag, char *val);
+	int flags;
+} directives[] = {
+	{ "config",   do_config,   0 },
+	{ "include",  do_include,  0 },
+	{ "echo",     do_echo,     0 },
+	{ "fsize",    do_fsize,    0 },
+	{ "flastmod", do_flastmod, 0 },
+	{ "set",      do_set,      0 },
+	{ "printenv", do_printenv, D_ONCE },
+	{ "if",       do_if,       D_ONCE | D_ALWAYS },
+	{ "elif",     do_if,       D_ONCE | D_ALWAYS },
+	{ "else",     do_if,       D_ONCE | D_ALWAYS },
+	{ "endif",    do_if,       D_ONCE | D_ALWAYS },
+};
+
+static void parse(char *filename, char *str)
 {
 	char *directive;
 	char *cp;
 	int ntags;
 	char *tags[200];
-	int dirn;
-
-#define DI_CONFIG 0
-#define DI_INCLUDE 1
-#define DI_ECHO 2
-#define DI_FSIZE 3
-#define DI_FLASTMOD 4
+	size_t dirn;
 	int i;
 
 	directive = str;
@@ -655,24 +1197,33 @@ static void parse(char *filename, FILE *fp, char *str)
 		cp += strspn(cp, " \t\n\r");
 		if (*cp == '\0')
 			break;
-		if (ntags < sizeof(tags) / sizeof(*tags))
+		if (ntags < (int)NELEMS(tags))
 			tags[ntags++] = cp;
 	}
 
-	if (strcmp(directive, "config") == 0)
-		dirn = DI_CONFIG;
-	else if (strcmp(directive, "include") == 0)
-		dirn = DI_INCLUDE;
-	else if (strcmp(directive, "echo") == 0)
-		dirn = DI_ECHO;
-	else if (strcmp(directive, "fsize") == 0)
-		dirn = DI_FSIZE;
-	else if (strcmp(directive, "flastmod") == 0)
-		dirn = DI_FLASTMOD;
-	else {
-		unknown_directive(filename, directive);
+	for (dirn = 0; dirn < NELEMS(directives); dirn++) {
+		if (strcmp(directive, directives[dirn].name) == 0)
+			break;
+	}
+
+	if (dirn == NELEMS(directives)) {
+		if (printing)
+			unknown_directive(filename, directive);
 		return;
 	}
+
+	if (!printing && !(directives[dirn].flags & D_ALWAYS))
+		return;
+
+	if (directives[dirn].flags & D_ONCE) {
+		if (ntags == 0)
+			tags[0] = "";
+		ntags = 1;
+	}
+
+	/* The tags of a directive are read in order, these last for one */
+	encoding = ENC_ENTITY;
+	set_name = NULL;
 
 	for (i = 0; i < ntags; ++i) {
 		char *val;
@@ -686,23 +1237,8 @@ static void parse(char *filename, FILE *fp, char *str)
 			val[strlen(val) - 1] = '\0';
 			++val;
 		}
-		switch (dirn) {
-		case DI_CONFIG:
-			do_config(filename, fp, directive, tags[i], val);
-			break;
-		case DI_INCLUDE:
-			do_include(filename, fp, directive, tags[i], val);
-			break;
-		case DI_ECHO:
-			do_echo(filename, fp, directive, tags[i], val);
-			break;
-		case DI_FSIZE:
-			do_fsize(filename, fp, directive, tags[i], val);
-			break;
-		case DI_FLASTMOD:
-			do_flastmod(filename, fp, directive, tags[i], val);
-			break;
-		}
+
+		directives[dirn].run(filename, directive, tags[i], val);
 	}
 }
 
@@ -735,7 +1271,7 @@ static void slurp(char *filename, FILE *fp)
 				if (toolong)
 					too_long(filename);
 				else
-					parse(filename, fp, buf);
+					parse(filename, buf);
 				return;
 			} else if (ich != '-')
 				state = ST_GROUND;
@@ -748,65 +1284,58 @@ static void slurp(char *filename, FILE *fp)
 	}
 }
 
-/* Copy it to output, while running a state-machine to look for
-** SSI directives.
-*/
+/* Copy it to output, while looking for the start of SSI directives. */
 static void read_file(char *filename, FILE *fp)
 {
+	static const char start[] = "<!--#";
+	int base = if_base;
+	size_t n = 0;		/* How much of start we have seen */
 	int ich;
-	int state;
 
-	state = ST_GROUND;
+	if_base = nif;
 	while ((ich = getc(fp)) != EOF) {
-		switch (state) {
-		case ST_GROUND:
-			if (ich == '<') {
-				state = ST_LESSTHAN;
-				continue;
-			}
-			break;
-		case ST_LESSTHAN:
-			if (ich == '!') {
-				state = ST_BANG;
-				continue;
-			} else {
-				state = ST_GROUND;
-				putchar('<');
-			}
-			break;
-		case ST_BANG:
-			if (ich == '-') {
-				state = ST_MINUS1;
-				continue;
-			} else {
-				state = ST_GROUND;
-				fputs("<!", stdout);
-			}
-			break;
-		case ST_MINUS1:
-			if (ich == '-') {
-				state = ST_MINUS2;
-				continue;
-			} else {
-				state = ST_GROUND;
-				fputs("<!-", stdout);
-			}
-			break;
-		case ST_MINUS2:
-			if (ich == '#') {
+		if (ich == start[n]) {
+			if (start[++n] == '\0') {
 				slurp(filename, fp);
-				state = ST_GROUND;
-				continue;
-			} else {
-				state = ST_GROUND;
-				fputs("<!--", stdout);
+				n = 0;
 			}
-			break;
+			continue;
 		}
-		putchar((char)ich);
+
+		/* Not a directive after all, but this may start one */
+		if (n && printing)
+			fwrite(start, 1, n, stdout);
+		n = ich == start[0];
+		if (!n && printing)
+			putchar(ich);
 	}
+	if (printing)
+		fwrite(start, 1, n, stdout);
+
+	/* An if without endif ends with its file */
+	while (nif > if_base) {
+		if (--nif < MAX_IF)
+			printing = ifs[nif].outer;
+	}
+	if_base = base;
 }
 
+
+/*
+** For what the server tells us and a page has no use for, or should
+** not see.  Takes it out of the environment, away from echo and
+** printenv.
+*/
+static char *env_take(const char *name)
+{
+	char *val = getenv(name);
+
+	if (val)
+		val = strdup(val);
+	unsetenv(name);
+
+	return val;
+}
 
 int main(int argc, char **argv)
 {
@@ -844,9 +1373,15 @@ int main(int argc, char **argv)
 	** as a plain CGI comes without them: it would have us read any
 	** file the client names in the URL.
 	*/
-	doc_file = getenv("SSI_FILE");
-	doc_root = getenv("SSI_ROOT");
-	doc_uri  = getenv("SCRIPT_NAME");
+	doc_file       = env_take("SSI_FILE");
+	doc_root       = env_take("SSI_ROOT");
+	pattern_cgi    = env_take("CGI_PATTERN");
+	pattern_php    = env_take("PHP_PATTERN");
+	charset        = env_take("CHARSET");
+	check_symlinks = getenv("CHECK_SYMLINKS") != NULL;
+	doc_uri        = getenv("SCRIPT_NAME");
+	unsetenv("CHECK_SYMLINKS");
+	unsetenv("HTTP_AUTHORIZATION");
 	if (!doc_file || !doc_root || !doc_uri) {
 		send_error("403 Forbidden", "This program only runs when the web server starts it for a page.");
 		exit(1);
@@ -860,7 +1395,6 @@ int main(int argc, char **argv)
 	}
 
 	/* The MIME type has to be text/html. */
-	charset = getenv("CHARSET");
 	if (charset)
 		printf("Content-Type: text/html; charset=%s\n\n", charset);
 	else

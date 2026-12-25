@@ -72,12 +72,27 @@ the lack of space between the initial HTML comment start and the
 #command.  This is explicitly stated in the standard and strictly
 enforced by all web servers implementing SSI.
 .Pp
+The value of a tag can use variables, written as
+.Cm $NAME
+or
+.Cm ${NAME} ,
+with
+.Cm include , fsize , flastmod ,
+the value of
+.Cm set ,
+and the expression of
+.Cm if
+and
+.Cm elif .
+A variable that is not set is replaced by nothing.  Write \e$ for a
+dollar sign that is not the start of a variable.
+.Pp
 Each command takes different arguments, most only accept one tag at a
 time.  Here is a breakdown of the commands and their associated tags:
 .Bl -tag -width Ds
 .It Cm config
 The config directive controls various aspects of the file parsing.
-There are two valid tags:
+There are three valid tags:
 .Bl -tag -width Ds
 .It Cm timefmt
 gives the server a new format to use when providing dates.  This is a
@@ -125,12 +140,26 @@ this applies also to
 and
 .Cm flastmod .
 .It Cm echo
-Prints the value of one of the include variables (defined below).  Any
-dates are printed subject to the currently configured timefmt.  The only
-valid tag to this command is var, whose value is the name of the
-variable you wish to echo.  The characters <, >, &, " and ' in the
-value are printed as HTML entities, since many variables hold what the
-client sent.
+Prints the value of a variable.  Any dates are printed subject to the
+currently configured timefmt.  A variable that is not set is printed as
+.Qq (none) .
+This command accepts two tags:
+.Bl -tag -width Ds
+.It Cm var
+The name of the variable to print.
+.It Cm encoding
+How to print the variables that follow it in the same directive.  The
+default is
+.Cm entity ,
+which prints the characters <, >, &, " and ' as HTML entities.  Many
+variables hold what the client sent, and should not end up as markup in
+the page.  Use
+.Cm url
+for a value that goes into a URL, all but letters, digits, and the
+characters -_.~/ are then printed as %XX, and
+.Cm none
+to print the value as it is.
+.El
 .It Cm fsize
 prints the size of the specified file, subject to the sizefmt parameter
 to the config command.  Valid tags are the same as with the include
@@ -139,11 +168,104 @@ command.
 prints the last modification date of the specified file, subject to the
 formatting preference given by the timefmt parameter to config.  Valid
 tags are the same as with the include command.
+.It Cm set
+Sets a variable, for the rest of the page and the files it includes.
+A variable set in an included file is seen by the including page too.
+A page can set up to 64 variables.  This command needs two tags:
+.Bl -tag -width Ds
+.It Cm var
+The name of the variable.
+.It Cm value
+Its value.
 .El
+.It Cm printenv
+Prints all variables, one per line, with the same encoding as the
+default of
+.Cm echo .
+Useful when writing a page, less so on a public one.  It takes no tags.
+.It Cm if
+Starts a part of the page that is only used when the expression in its
+.Cm expr
+tag is true.  The part ends with
+.Cm endif ,
+and directives in a part that is not used are not run.  Conditions can
+be nested 16 levels deep, and an
+.Cm if
+must end in the file it starts in.
+.It Cm elif
+Like
+.Cm if ,
+when no part of the same
+.Cm if
+before it was used.
+.It Cm else
+The part to use when no part before it was.
+.It Cm endif
+Ends an
+.Cm if .
+.El
+.Sh EXPRESSIONS
+The
+.Cm expr
+tag of
+.Cm if
+and
+.Cm elif
+takes one of the following:
+.Bl -tag -width Ds
+.It Ar string
+True if the string is not empty.
+.It Ar string1 Cm = Ar string2
+True if the strings are equal,
+.Cm ==
+means the same.  With
+.Cm !=
+it is true if they differ.
+.It Ar string Cm = Pf / Ar regex Ns /
+True if the string matches the extended regular expression, see
+.Xr regex 7 .
+With
+.Cm !=
+it is true if it does not match.
+.It Ar string1 Cm < Ar string2
+True if string1 sorts before string2.  The other comparisons are
+.Cm <= , > ,
+and
+.Cm >= .
+.It Cm \&( Ar expr Cm \&)
+True if the expression is.
+.It Cm \&! Ar expr
+True if the expression is false.
+.It Ar expr1 Cm && Ar expr2
+True if both are.
+.It Ar expr1 Cm || Ar expr2
+True if either is.  Of the two,
+.Cm &&
+binds closer.
+.El
+.Pp
+A string is a word, or any text in single quotes.  Variables are
+replaced in each string by itself, so the value of a variable is always
+a string.  It is never read as an operator, whatever the client sent.
+Quote a string that starts with a slash when it comes after
+.Cm =
+or
+.Cm != ,
+or it may be read as a regular expression.
+.Bd -literal -offset indent
+<!--#if expr="$HTTP_USER_AGENT = /curl|Wget/" -->
+  Hello, command line!
+<!--#elif expr="$QUERY_STRING_UNESCAPED = 'lang=sv' || $lang = sv" -->
+  Hej!
+<!--#else -->
+  Hello!
+<!--#endif -->
+.Ed
 .Sh VARIABLES
 A number of variables are made available to parsed documents.  In
-addition to the CGI variable set, the following variables are made
-available:
+addition to those of
+.Cm set ,
+and the CGI variable set, the following variables are made available:
 .Bl -tag -width Ds
 .It Cm DOCUMENT_NAME
 The filename of the requested document.
@@ -160,13 +282,14 @@ Same as
 .Cm DATE_LOCAL
 but in Greenwich mean time (GMT).
 .It Cm LAST_MODIFIED
-The last modification date of the current document.  Subject to timefmt
-like the others.
+The last modification date of the requested document.  Subject to
+timefmt like the others.
 .El
 .Sh SEE ALSO
 .Xr merecat 8 ,
 .Xr merecat.conf 5 ,
-.Xr strftime 3
+.Xr strftime 3 ,
+.Xr regex 7
 .Sh AUTHORS
 .An -split
 .An Jef Poskanzer Aq jef@mail.acme.com
@@ -179,10 +302,6 @@ for
 .Cm .shtml
 pages.
 .Sh BUGS
-Not all "modern" SSI directives are supported, e.g.,
-.Cm exec cgi
-and
-.Cm exec cmd
-or any control directives like
-.Cm if, elif, else, endif,
-etc.  Patches and pull-requests are welcome :)
+The
+.Cm exec
+directive is not supported, on purpose.

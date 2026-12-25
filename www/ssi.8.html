@@ -81,48 +81,24 @@
 </section>
 <section class="Sh">
 <h1 class="Sh" id="DESCRIPTION"><a class="permalink" href="#DESCRIPTION">DESCRIPTION</a></h1>
-<p class="Pp">This is an external CGI program that provides the same
-    functionality as the built-in server-side-includes feature in many HTTP
-    daemons. It is written for use with <code class="Nm">thttpd</code> and
-    <a class="Xr" href="merecat.8.html">merecat(8)</a>, but should be easy to
-    adapt to other systems.</p>
-<p class="Pp">There are two ways to use this; the modern way of using a
-    <code class="Cm">.shtml</code> pattern in
-    <a class="Xr" href="merecat.conf.5.html">merecat.conf(5)</a> to trigger the
-    SSI script, which requires enabling the SSI module. Then there is the
-    traditional <code class="Nm">thttpd</code> approach. We start with the
-    relevant settings needed in <code class="Nm">merecat.conf</code>:</p>
+<p class="Pp">This is an external program that provides the same functionality
+    as the built-in server-side-includes feature in many HTTP daemons.
+    <a class="Xr" href="merecat.8.html">merecat(8)</a> runs it for pages that
+    match the pattern of the SSI module, which is enabled in
+    <a class="Xr" href="merecat.conf.5.html">merecat.conf(5)</a>:</p>
 <div class="Bd Pp Bd-indent Li">
 <pre>ssi &quot;**.shtml&quot; {
     enabled  = true
     cgi-path = &quot;cgi-bin/ssi&quot;    # default, web server root is used
 }</pre>
 </div>
-<p class="Pp">The traditional <code class="Nm">thttpd</code> way runs ssi as a
-    simple CGI script, which requires placing the ssi binary in the web server
-    CGI area, and enabling CGI. Then set up URLs with the path to the document
-    to parse as the &quot;pathinfo&quot;. That's the part of the URL that comes
-    after the CGI program name. For example, if the URL to this program is:</p>
-<div class="Bd Pp">
-<pre>
-    http://www.acme.com/cgi-bin/ssi
-
-</pre>
-</div>
-and the url for the document is:
-<div class="Bd Pp">
-<pre>
-    http://www.acme.com/users/wecoyote/doc.html
-
-</pre>
-</div>
-then the compound URL would be:
-<div class="Bd Pp">
-<pre>
-    http://www.acme.com/cgi-bin/ssi/users/wecoyote/doc.html
-
-</pre>
-</div>
+<p class="Pp">The program only runs when the server starts it for such a page.
+    The traditional <code class="Nm">thttpd</code> way, calling it as a CGI with
+    the document to parse as the path after
+    <span class="Pa">/cgi-bin/ssi</span>, is not supported. It let a client have
+    any file below the web root parsed and returned, also files the server
+    itself refuses to serve. For the same reason a page cannot be followed by
+    more path.</p>
 </section>
 <section class="Sh">
 <h1 class="Sh" id="INCLUDE_FORMAT"><a class="permalink" href="#INCLUDE_FORMAT">INCLUDE
@@ -142,13 +118,20 @@ then the compound URL would be:
   lack of space between the initial HTML comment start and the #command. This is
   explicitly stated in the standard and strictly enforced by all web servers
   implementing SSI.
+<p class="Pp">The value of a tag can use variables, written as
+    <code class="Cm">$NAME</code> or <code class="Cm">${NAME}</code>, with
+    <code class="Cm">include</code>, <code class="Cm">fsize</code>,
+    <code class="Cm">flastmod</code>, the value of <code class="Cm">set</code>,
+    and the expression of <code class="Cm">if</code> and
+    <code class="Cm">elif</code>. A variable that is not set is replaced by
+    nothing. Write \$ for a dollar sign that is not the start of a variable.</p>
 <p class="Pp">Each command takes different arguments, most only accept one tag
     at a time. Here is a breakdown of the commands and their associated
   tags:</p>
 <dl class="Bl-tag">
   <dt id="config"><a class="permalink" href="#config"><code class="Cm">config</code></a></dt>
   <dd>The config directive controls various aspects of the file parsing. There
-      are two valid tags:
+      are three valid tags:
     <dl class="Bl-tag">
       <dt id="timefmt"><a class="permalink" href="#timefmt"><code class="Cm">timefmt</code></a></dt>
       <dd>gives the server a new format to use when providing dates. This is a
@@ -168,20 +151,45 @@ then the compound URL would be:
   <dt id="include"><a class="permalink" href="#include"><code class="Cm">include</code></a></dt>
   <dd>Inserts the text of another document into the parsed document. The
       inserted file is parsed recursively, so it can contain server-side-include
-      directives too. This command accepts two tags:
+      directives too. A file cannot include itself, not by way of another file
+      either, and files can be nested 8 levels deep. This command accepts two
+      tags:
     <dl class="Bl-tag">
       <dt id="virtual"><a class="permalink" href="#virtual"><code class="Cm">virtual</code></a></dt>
-      <dd>Gives a virtual path to a document on the server.</dd>
+      <dd>Gives a virtual path to a document on the server. A path starting with
+          a slash is relative to the web root, with virtual hosts that of the
+          virtual host. Other paths are relative to the current directory.</dd>
       <dt id="file"><a class="permalink" href="#file"><code class="Cm">file</code></a></dt>
-      <dd>Gives a pathname relative to the current directory. ../ cannot be used
-          in this pathname, nor can absolute paths be used.</dd>
+      <dd>Gives a pathname relative to the current directory. Absolute paths
+          cannot be used.</dd>
     </dl>
+    <p class="Pp">Neither tag can use ../ in its value, files outside of the web
+        root cannot be included. The same goes for files the server would not
+        send to the client: files that are not world readable, CGI and PHP
+        scripts, and with <code class="Cm">check-symlinks</code> enabled,
+        symbolic links out of the server directory. A file protected by an
+        <span class="Pa">.htaccess</span> or <span class="Pa">.htpasswd</span>
+        file can only be included by a page protected by the same file. All this
+        applies also to <code class="Cm">fsize</code> and
+        <code class="Cm">flastmod</code>.</p>
   </dd>
   <dt id="echo"><a class="permalink" href="#echo"><code class="Cm">echo</code></a></dt>
-  <dd>Prints the value of one of the include variables (defined below). Any
-      dates are printed subject to the currently configured timefmt. The only
-      valid tag to this command is var, whose value is the name of the variable
-      you wish to echo.</dd>
+  <dd>Prints the value of a variable. Any dates are printed subject to the
+      currently configured timefmt. A variable that is not set is printed as
+      &quot;(none)&quot;. This command accepts two tags:
+    <dl class="Bl-tag">
+      <dt id="var"><a class="permalink" href="#var"><code class="Cm">var</code></a></dt>
+      <dd>The name of the variable to print.</dd>
+      <dt id="encoding"><a class="permalink" href="#encoding"><code class="Cm">encoding</code></a></dt>
+      <dd>How to print the variables that follow it in the same directive. The
+          default is <code class="Cm">entity</code>, which prints the characters
+          &lt;, &gt;, &amp;, &quot; and ' as HTML entities. Many variables hold
+          what the client sent, and should not end up as markup in the page. Use
+          <code class="Cm">url</code> for a value that goes into a URL, all but
+          letters, digits, and the characters -_.~/ are then printed as %XX, and
+          <code class="Cm">none</code> to print the value as it is.</dd>
+    </dl>
+  </dd>
   <dt id="fsize"><a class="permalink" href="#fsize"><code class="Cm">fsize</code></a></dt>
   <dd>prints the size of the specified file, subject to the sizefmt parameter to
       the config command. Valid tags are the same as with the include
@@ -190,20 +198,101 @@ then the compound URL would be:
   <dd>prints the last modification date of the specified file, subject to the
       formatting preference given by the timefmt parameter to config. Valid tags
       are the same as with the include command.</dd>
+  <dt id="set"><a class="permalink" href="#set"><code class="Cm">set</code></a></dt>
+  <dd>Sets a variable, for the rest of the page and the files it includes. A
+      variable set in an included file is seen by the including page too. A page
+      can set up to 64 variables. This command needs two tags:
+    <dl class="Bl-tag">
+      <dt id="var~2"><a class="permalink" href="#var~2"><code class="Cm">var</code></a></dt>
+      <dd>The name of the variable.</dd>
+      <dt id="value"><a class="permalink" href="#value"><code class="Cm">value</code></a></dt>
+      <dd>Its value.</dd>
+    </dl>
+  </dd>
+  <dt id="printenv"><a class="permalink" href="#printenv"><code class="Cm">printenv</code></a></dt>
+  <dd>Prints all variables, one per line, with the same encoding as the default
+      of <code class="Cm">echo</code>. Useful when writing a page, less so on a
+      public one. It takes no tags.</dd>
+  <dt id="if"><a class="permalink" href="#if"><code class="Cm">if</code></a></dt>
+  <dd>Starts a part of the page that is only used when the expression in its
+      <code class="Cm">expr</code> tag is true. The part ends with
+      <code class="Cm">endif</code>, and directives in a part that is not used
+      are not run. Conditions can be nested 16 levels deep, and an
+      <code class="Cm">if</code> must end in the file it starts in.</dd>
+  <dt id="elif"><a class="permalink" href="#elif"><code class="Cm">elif</code></a></dt>
+  <dd>Like <code class="Cm">if</code>, when no part of the same
+      <code class="Cm">if</code> before it was used.</dd>
+  <dt id="else"><a class="permalink" href="#else"><code class="Cm">else</code></a></dt>
+  <dd>The part to use when no part before it was.</dd>
+  <dt id="endif"><a class="permalink" href="#endif"><code class="Cm">endif</code></a></dt>
+  <dd>Ends an <code class="Cm">if</code>.</dd>
 </dl>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="EXPRESSIONS"><a class="permalink" href="#EXPRESSIONS">EXPRESSIONS</a></h1>
+<p class="Pp">The <code class="Cm">expr</code> tag of <code class="Cm">if</code>
+    and <code class="Cm">elif</code> takes one of the following:</p>
+<dl class="Bl-tag">
+  <dt><var class="Ar">string</var></dt>
+  <dd>True if the string is not empty.</dd>
+  <dt><var class="Ar">string1</var> <code class="Cm">=</code>
+    <var class="Ar">string2</var></dt>
+  <dd>True if the strings are equal, <code class="Cm">==</code> means the same.
+      With <code class="Cm">!=</code> it is true if they differ.</dd>
+  <dt><var class="Ar">string</var> <code class="Cm">=</code>
+    /<var class="Ar">regex</var>/</dt>
+  <dd>True if the string matches the extended regular expression, see
+      <a class="Xr" href="regex.7.html">regex(7)</a>. With
+      <code class="Cm">!=</code> it is true if it does not match.</dd>
+  <dt><var class="Ar">string1</var> <code class="Cm">&lt;</code>
+    <var class="Ar">string2</var></dt>
+  <dd>True if string1 sorts before string2. The other comparisons are
+      <code class="Cm">&lt;=</code>, <code class="Cm">&gt;</code>, and
+      <code class="Cm">&gt;=</code>.</dd>
+  <dt id="("><a class="permalink" href="#("><code class="Cm">(</code></a>
+    <var class="Ar">expr</var> <code class="Cm">)</code></dt>
+  <dd>True if the expression is.</dd>
+  <dt id="!"><a class="permalink" href="#!"><code class="Cm">!</code></a>
+    <var class="Ar">expr</var></dt>
+  <dd>True if the expression is false.</dd>
+  <dt><var class="Ar">expr1</var> <code class="Cm">&amp;&amp;</code>
+    <var class="Ar">expr2</var></dt>
+  <dd>True if both are.</dd>
+  <dt><var class="Ar">expr1</var> <code class="Cm">||</code>
+    <var class="Ar">expr2</var></dt>
+  <dd>True if either is. Of the two, <code class="Cm">&amp;&amp;</code> binds
+      closer.</dd>
+</dl>
+<p class="Pp">A string is a word, or any text in single quotes. Variables are
+    replaced in each string by itself, so the value of a variable is always a
+    string. It is never read as an operator, whatever the client sent. Quote a
+    string that starts with a slash when it comes after
+    <code class="Cm">=</code> or <code class="Cm">!=</code>, or it may be read
+    as a regular expression.</p>
+<div class="Bd Pp Bd-indent Li">
+<pre>&lt;!--#if expr=&quot;$HTTP_USER_AGENT = /curl|Wget/&quot; --&gt;
+  Hello, command line!
+&lt;!--#elif expr=&quot;$QUERY_STRING_UNESCAPED = 'lang=sv' || $lang = sv&quot; --&gt;
+  Hej!
+&lt;!--#else --&gt;
+  Hello!
+&lt;!--#endif --&gt;</pre>
+</div>
 </section>
 <section class="Sh">
 <h1 class="Sh" id="VARIABLES"><a class="permalink" href="#VARIABLES">VARIABLES</a></h1>
 <p class="Pp">A number of variables are made available to parsed documents. In
-    addition to the CGI variable set, the following variables are made
-    available:</p>
+    addition to those of <code class="Cm">set</code>, and the CGI variable set,
+    the following variables are made available:</p>
 <dl class="Bl-tag">
   <dt id="DOCUMENT_NAME"><a class="permalink" href="#DOCUMENT_NAME"><code class="Cm">DOCUMENT_NAME</code></a></dt>
-  <dd>The current filename.</dd>
+  <dd>The filename of the requested document.</dd>
   <dt id="DOCUMENT_URI"><a class="permalink" href="#DOCUMENT_URI"><code class="Cm">DOCUMENT_URI</code></a></dt>
-  <dd>The virtual path to this document (such as /~robm/foo.shtml).</dd>
+  <dd>The virtual path to the requested document (such as
+    /~robm/foo.shtml).</dd>
   <dt id="QUERY_STRING_UNESCAPED"><a class="permalink" href="#QUERY_STRING_UNESCAPED"><code class="Cm">QUERY_STRING_UNESCAPED</code></a></dt>
-  <dd>The unescaped version of any search query the client sent.</dd>
+  <dd>The unescaped version of any search query the client sent, with all %XX
+      sequences decoded.</dd>
   <dt id="DATE_LOCAL"><a class="permalink" href="#DATE_LOCAL"><code class="Cm">DATE_LOCAL</code></a></dt>
   <dd>The current date, local time zone. Subject to the timefmt parameter to the
       config command.</dd>
@@ -211,7 +300,7 @@ then the compound URL would be:
   <dd>Same as <code class="Cm">DATE_LOCAL</code> but in Greenwich mean time
       (GMT).</dd>
   <dt id="LAST_MODIFIED"><a class="permalink" href="#LAST_MODIFIED"><code class="Cm">LAST_MODIFIED</code></a></dt>
-  <dd>The last modification date of the current document. Subject to timefmt
+  <dd>The last modification date of the requested document. Subject to timefmt
       like the others.</dd>
 </dl>
 </section>
@@ -220,7 +309,8 @@ then the compound URL would be:
   ALSO</a></h1>
 <p class="Pp"><a class="Xr" href="merecat.8.html">merecat(8)</a>,
     <a class="Xr" href="merecat.conf.5.html">merecat.conf(5)</a>,
-    <a class="Xr" href="strftime.3.html">strftime(3)</a></p>
+    <a class="Xr" href="strftime.3.html">strftime(3)</a>,
+    <a class="Xr" href="regex.7.html">regex(7)</a></p>
 </section>
 <section class="Sh">
 <h1 class="Sh" id="AUTHORS"><a class="permalink" href="#AUTHORS">AUTHORS</a></h1>
@@ -235,10 +325,8 @@ then the compound URL would be:
 </section>
 <section class="Sh">
 <h1 class="Sh" id="BUGS"><a class="permalink" href="#BUGS">BUGS</a></h1>
-<p class="Pp">Not all &quot;modern&quot; SSI directives are supported, e.g.,
-    <code class="Cm">exec cgi</code> and <code class="Cm">exec cmd</code> or any
-    control directives like <code class="Cm">if, elif, else, endif,</code> etc.
-    Patches and pull-requests are welcome :)</p>
+<p class="Pp">The <code class="Cm">exec</code> directive is not supported, on
+    purpose.</p>
 </section>
 </div>
 <table class="foot">

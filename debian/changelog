@@ -12,6 +12,10 @@ merecat (3.00~rc2) unstable; urgency=medium
     - Accept the PATCH method
     - htpasswd: SHA-512 passwords by default instead of MD5, and new
       options for SHA-256, bcrypt, verify, delete, and batch mode
+    - SSI: new directives set, printenv, if, elif, else, and endif,
+      variables in tag values, and an encoding tag for echo
+    - SSI: cgi-bin/ssi only runs when started by the server for an
+      .shtml page, not as /cgi-bin/ssi/path/to/doc.html
     - .htaccess, .htpasswd, and ~user/public_html are enabled by default
   * Notable fixes:
     - Fix several memory safety issues in request handling
@@ -20,6 +24,10 @@ merecat (3.00~rc2) unstable; urgency=medium
       without a host name
     - Keep location requests inside the path of the location
     - Fix commented out users in .htpasswd still being able to log in
+    - SSI: fix reading of files the server refuses to serve, with a
+      path after an .shtml page or with include, and of files of other
+      virtual hosts
+    - SSI: escape echo output, fix crash when a page includes itself
     - Apply symlink checking also to the shared icons/ and cgi-bin/
     - Open files before checking them, found by Coverity Scan
     - Fix shutdown on SIGTERM and the SIGBUS handler
