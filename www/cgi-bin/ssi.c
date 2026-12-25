@@ -28,6 +28,7 @@
 #include <config.h>
 
 /* System headers */
+#include <ctype.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
@@ -152,6 +153,14 @@ static void not_nested(char *filename, char *val)
 {
 	syslog(LOG_NOTICE, "The file %s includes %s, which includes itself or "
 	       "is nested more than %d levels deep.", filename, val, MAX_DEPTH);
+	show_errmsg();
+}
+
+
+static void too_long(char *filename)
+{
+	syslog(LOG_NOTICE, "The requested server-side-includes filename, %s, "
+	       "has a directive that is too long.", filename);
 	show_errmsg();
 }
 
@@ -403,24 +412,30 @@ static void show_time(time_t t, int gmt)
 }
 
 
-static void show_size(off_t size)
+/* A byte count formatted as 1,234,567 */
+static void show_bytes(long long size)
 {
-	switch (sizefmt) {
-	case SF_BYTES:
-		printf("%ld", (long)size);	/* spec says should have commas */
-		break;
-
-	case SF_ABBREV:
-		if (size < 1024)
-			printf("%ld", (long)size);
-		else if (size < 1024 * 1024)
-			printf("%ldK", (long)size / 1024L);
-		else if (size < 1024 * 1024 * 1024)
-			printf("%ldM", (long)size / (1024L * 1024L));
-		else
-			printf("%ldG", (long)size / (1024L * 1024L * 1024L));
-		break;
+	if (size < 1000) {
+		printf("%lld", size);
+		return;
 	}
+
+	show_bytes(size / 1000);
+	printf(",%03lld", size % 1000);
+}
+
+static void show_size(long long size)
+{
+	const char *unit = "KMG";
+
+	if (sizefmt == SF_BYTES || size < 1024) {
+		show_bytes(size);
+		return;
+	}
+
+	for (size /= 1024; size >= 1024 && unit[1]; size /= 1024)
+		unit++;
+	printf("%lld%c", size, *unit);
 }
 
 /* The config directive controls various aspects of the file parsing.
@@ -498,6 +513,28 @@ static void do_include(char *filename, FILE *fp, char *directive, char *tag, cha
 	fclose(fp2);
 }
 
+/* Decodes the %XX of a URL, in place */
+static void unescape(char *str)
+{
+	char *dst = str;
+	char hex[3] = "";
+
+	for (; *str; str++) {
+		if (str[0] == '%' && isxdigit((unsigned char)str[1]) && isxdigit((unsigned char)str[2])) {
+			hex[0] = str[1];
+			hex[1] = str[2];
+			*dst = (char)strtol(hex, NULL, 16);
+			if (*dst) {
+				str += 2;
+				dst++;
+				continue;
+			}
+		}
+		*dst++ = *str;
+	}
+	*dst = '\0';
+}
+
 /* Prints the value of one of the include variables.  Any dates are
 ** printed subject to the currently configured timefmt.  The only valid
 ** tag is var, whose value is the name of the variable you wish to echo.
@@ -522,7 +559,12 @@ static void do_echo(char *filename, FILE *fp, char *directive, char *tag, char *
 			/* The unescaped version of any search query the client sent. */
 			cp = getenv("QUERY_STRING");
 			if (cp)
+				cp = strdup(cp);
+			if (cp) {
+				unescape(cp);
 				html_puts(cp);
+				free(cp);
+			}
 		} else if (strcmp(val, "DATE_LOCAL") == 0) {
 			/* The current date, local time zone. */
 			t = time(NULL);
@@ -635,8 +677,6 @@ static void parse(char *filename, FILE *fp, char *str)
 	for (i = 0; i < ntags; ++i) {
 		char *val;
 
-		if (i > 0)
-			putchar(' ');
 		val = strchr(tags[i], '=');
 		if (!val)
 			val = "";
@@ -669,7 +709,8 @@ static void parse(char *filename, FILE *fp, char *str)
 /* Now slurp in the rest of the comment from the input file. */
 static void slurp(char *filename, FILE *fp)
 {
-	char buf[1000];
+	char buf[4096];
+	int toolong = 0;
 	int i;
 	int state;
 	int ich;
@@ -691,7 +732,10 @@ static void slurp(char *filename, FILE *fp)
 		case ST_MINUS2:
 			if (ich == '>') {
 				buf[i - 2] = '\0';
-				parse(filename, fp, buf);
+				if (toolong)
+					too_long(filename);
+				else
+					parse(filename, fp, buf);
 				return;
 			} else if (ich != '-')
 				state = ST_GROUND;
@@ -699,6 +743,8 @@ static void slurp(char *filename, FILE *fp)
 		}
 		if (i < sizeof(buf) - 1)
 			buf[i++] = (char)ich;
+		else
+			toolong = 1;
 	}
 }
 
@@ -764,6 +810,7 @@ static void read_file(char *filename, FILE *fp)
 
 int main(int argc, char **argv)
 {
+	char *charset;
 	char *log_level;
 	char *ident;
 	FILE *fp;
@@ -813,7 +860,11 @@ int main(int argc, char **argv)
 	}
 
 	/* The MIME type has to be text/html. */
-	fputs("Content-Type: text/html\n\n", stdout);
+	charset = getenv("CHARSET");
+	if (charset)
+		printf("Content-Type: text/html; charset=%s\n\n", charset);
+	else
+		fputs("Content-Type: text/html\n\n", stdout);
 
 	/* Read and handle the file. */
 	read_file(doc_file, fp);

@@ -4294,6 +4294,7 @@ static char **make_envp(struct http_conn *hc)
 		envp[envn++] = build_env("LOG_LEVEL=%s", buf);
 		envp[envn++] = build_env("SSI_FILE=%s", hc->expnfilename);
 		envp[envn++] = build_env("SSI_ROOT=%s", hc->hostdir[0] ? hc->hostdir : ".");
+		envp[envn++] = build_env("CHARSET=%s", hc->hs->charset);
 		if (hc->hs->php_pattern)
 			envp[envn++] = build_env("PHP_PATTERN=%s", hc->hs->php_pattern);
 		if (!hc->hs->no_symlink_check)

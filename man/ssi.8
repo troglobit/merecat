@@ -150,7 +150,8 @@ The filename of the requested document.
 .It Cm DOCUMENT_URI
 The virtual path to the requested document (such as /~robm/foo.shtml).
 .It Cm QUERY_STRING_UNESCAPED
-The unescaped version of any search query the client sent.
+The unescaped version of any search query the client sent, with all
+%XX sequences decoded.
 .It Cm DATE_LOCAL
 The current date, local time zone.  Subject to the timefmt parameter to
 the config command.

@@ -229,6 +229,13 @@ compression using zlib.
   message of the directive, and includes can nest 8 levels deep
 - SSI: errors from `cgi-bin/ssi` itself, like a page that has gone
   missing, are sent as 403 and 404 instead of 200
+- SSI: pages are sent with the `charset` of the server, they had none
+- SSI: `QUERY_STRING_UNESCAPED` was not unescaped
+- SSI: `fsize` prints bytes as 1,234,567, like the man page says, and
+  the right size for files over 2 GiB on 32-bit systems
+- SSI: a directive with several tags printed a space between them,
+  and one longer than 1000 characters was silently cut.  The limit is
+  now 4096, with an error for longer ones
 - SSI: `DOCUMENT_NAME` and `DOCUMENT_URI` are those of the requested
   page, also when used in an included file
 - Fix `htpasswd` silently producing empty password files on some systems.

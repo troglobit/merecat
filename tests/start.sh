@@ -69,6 +69,15 @@ echo 'self:<!--#include file="self.shtml" -->'   > srv/ssi/self.shtml
 echo 'ping:<!--#include file="pong.shtml" -->'   > srv/ssi/ping.shtml
 echo 'pong:<!--#include file="ping.shtml" -->'   > srv/ssi/pong.shtml
 
+# ssi: file sizes, two tags in one directive, and a directive too long
+head -c 1234567 /dev/zero > srv/ssi/big.bin
+cat > srv/ssi/format.shtml <<'SHTML'
+bytes:<!--#fsize file="big.bin" -->
+<!--#config sizefmt="abbrev" -->abbrev:<!--#fsize file="big.bin" -->
+two:<!--#echo var="SERVER_PORT" var="SERVER_PORT" -->
+SHTML
+printf 'long:<!--#echo var="%s" -->:after\n' "$(head -c 5000 /dev/zero | tr '\0' x)" >> srv/ssi/format.shtml
+
 # ssi: what the client sent, echoed back
 cat > srv/ssi/echo.shtml <<'SHTML'
 query:<!--#echo var="QUERY_STRING_UNESCAPED" -->
