@@ -4963,7 +4963,8 @@ int httpd_start_request(struct http_conn *hc, struct timeval *now)
 
 	is_icon = mmc_icon_check(hc->decodedurl, &hc->sb);
 	if (is_icon) {
-		strcpy(hc->expnfilename, hc->decodedurl);
+		httpd_realloc_str(&hc->expnfilename, &hc->maxexpnfilename, strlen(hc->decodedurl) + 1);
+		strlcpy(hc->expnfilename, hc->decodedurl, hc->maxexpnfilename);
 		strcpy(hc->pathinfo, "");
 		goto sneaky;
 	}
