@@ -399,7 +399,7 @@ extern void httpd_destroy_conn(struct http_conn *hc);
 extern char *httpd_client(struct http_conn *hc);
 
 /* Client port */
-extern short httpd_client_port(struct http_conn *hc);
+extern unsigned short httpd_client_port(struct http_conn *hc);
 
 /* Send an error message back to the client. */
 extern void httpd_send_err(struct http_conn *hc, int status, char *title,

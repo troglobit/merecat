@@ -4291,7 +4291,7 @@ static char **make_envp(struct http_conn *hc)
 	*/
 	envp[envn++] = build_env("REMOTE_HOST=%s", httpd_client(hc));
 	/* Non-standard, but common, client's port */
-	snprintf(buf, sizeof(buf), "%hd", httpd_client_port(hc));
+	snprintf(buf, sizeof(buf), "%hu", httpd_client_port(hc));
 	envp[envn++] = build_env("REMOTE_PORT=%s", buf);
 
 	if (hc->referer[0] != '\0')
@@ -5545,7 +5545,7 @@ char *httpd_client(struct http_conn *hc)
 	return hc->client.address;
 }
 
-short httpd_client_port(struct http_conn *hc)
+unsigned short httpd_client_port(struct http_conn *hc)
 {
 	return httpd_port(&hc->client);
 }

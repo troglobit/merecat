@@ -259,6 +259,7 @@ compression using zlib.
 - Fix `htpasswd` silently producing empty password files on some systems.
   An off-by-one in the salt generator left the salt string unterminated,
   causing `crypt()` to return NULL and skip writing the password entry
+- CGI: fix negative `REMOTE_PORT` for client ports above 32767
 - Fix `.htpasswd` and `.htaccess` in the web server root not applying
   to its sub-directories, unless virtual hosts or `global-passwd` was
   enabled.  Only files in the root itself were protected
