@@ -258,6 +258,9 @@ compression using zlib.
 - Fix `htpasswd` silently producing empty password files on some systems.
   An off-by-one in the salt generator left the salt string unterminated,
   causing `crypt()` to return NULL and skip writing the password entry
+- Fix `.htpasswd` and `.htaccess` in the web server root not applying
+  to its sub-directories, unless virtual hosts or `global-passwd` was
+  enabled.  Only files in the root itself were protected
 - Fix commented out users in `.htpasswd` still being able to log in,
   with the `#` as part of their user name.  Also, `htpasswd -D` now
   removes every line of a user, not only the first

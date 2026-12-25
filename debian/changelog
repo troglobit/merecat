@@ -24,6 +24,8 @@ merecat (3.00~rc2) unstable; urgency=medium
       without a host name
     - Keep location requests inside the path of the location
     - Fix commented out users in .htpasswd still being able to log in
+    - Fix .htpasswd and .htaccess in the web server root not applying
+      to its sub-directories
     - SSI: fix reading of files the server refuses to serve, with a
       path after an .shtml page or with include, and of files of other
       virtual hosts

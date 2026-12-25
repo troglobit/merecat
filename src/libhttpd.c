@@ -82,6 +82,7 @@ extern FILE *tempfile(void);
 #include "base64.h"
 #include "file.h"
 #include "libhttpd.h"
+#include "htfile.h"
 #include "match.h"
 #include "md5.h"
 #include "merecat.h"
@@ -1437,55 +1438,6 @@ static int open_dotfile(char *path)
 	}
 
 	return fd;
-}
-
-static char *find_htfile(char *topdir, char *dir, char *htfile)
-{
-	int found = 0;
-	char *path;
-	size_t dirlen = strlen(dir);
-	size_t len = dirlen + strlen(htfile) + 2;
-
-	path = malloc(len);
-	if (!path)
-		return NULL;
-
-	snprintf(path, len, "%s%s%s", (dir[0] ? dir : "."), dir[dirlen - 1] == '/' ? "" : "/", htfile);
-	while (1) {
-		int rc;
-		char *ptr, *slash;
-		struct stat st;
-
-		rc = lstat(path, &st);
-
-		ptr = strstr(path, htfile);
-		if (!ptr)
-			break;
-		*--ptr = 0;
-
-		if (rc == 0) {
-			found = 1;
-			break;
-		}
-
-		/* loop until we hit topdir. */
-		if (strcmp(topdir, path) == 0)
-			break;
-
-		/* Nope, try up a level. */
-		slash = strrchr(path, '/');
-		if (!slash)
-			break;
-
-		memmove(slash + 1, ptr + 1, strlen(htfile) + 1);
-	}
-
-	if (!found) {
-		free(path);
-		return NULL;
-	}
-
-	return path;
 }
 #endif
 

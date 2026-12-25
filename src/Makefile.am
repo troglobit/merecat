@@ -46,7 +46,7 @@ htpasswd_SOURCES    = htpasswd.c
 endif
 
 noinst_LIBRARIES    = libmatch.a
-libmatch_a_SOURCES  = match.c match.h
+libmatch_a_SOURCES  = match.c match.h htfile.c htfile.h
 
 # Hook in install merecat --> in.httpd, httpd symlinks
 if CREATE_SYMLINKS
