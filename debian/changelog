@@ -10,6 +10,8 @@ merecat (3.00~rc2) unstable; urgency=medium
     - The -c command line option is back, it enables CGI when running
       without a .conf file
     - Accept the PATCH method
+    - htpasswd: SHA-512 passwords by default instead of MD5, and new
+      options for SHA-256, bcrypt, verify, delete, and batch mode
     - .htaccess, .htpasswd, and ~user/public_html are enabled by default
   * Notable fixes:
     - Fix several memory safety issues in request handling

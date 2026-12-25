@@ -159,6 +159,11 @@ compression using zlib.
 - Add `--enable-msie-padding` to `configure` script
 - Add `.htaccess` support, limited to IPv4.  Feature by Felix J. Ogris
 - Allow `.htpasswd` file to be symlinked
+- `htpasswd` now stores passwords as SHA-512 instead of MD5.  New
+  options, as in the Apache tool: `-2` (SHA-256), `-5` (SHA-512), `-B`
+  (bcrypt), `-C COST`, `-r ROUNDS`, `-m` (MD5), `-b` (password on the
+  command line), `-n` (show on stdout), `-D` (delete user), and `-v`
+  (verify password).  Existing password files keep working
 - `.htaccess` and `.htpasswd` now also protect sub-directories, parent
   directories are searched up to the server root
 - DOC: How to use `.htpasswd` and virtual hosts
@@ -203,6 +208,8 @@ compression using zlib.
 - Fix `htpasswd` silently producing empty password files on some systems.
   An off-by-one in the salt generator left the salt string unterminated,
   causing `crypt()` to return NULL and skip writing the password entry
+- Fix `htpasswd` dropping non-ASCII characters from a password typed
+  at the terminal, such passwords never matched
 - More `htpasswd` fixes: buffer overflow and EOF hang reading
   passwords, predictable salt, and temp file left behind on error
 - Fix TLS handshake blocking the event loop; a client trickling

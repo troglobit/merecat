@@ -9,7 +9,6 @@
 */
 
 #include <config.h>
-#include <ctype.h>
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
@@ -21,6 +20,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 
 extern char *crypt(const char *key, const char *setting);
@@ -30,24 +30,47 @@ extern char *crypt(const char *key, const char *setting);
 
 #define MAX_STRING_LEN 256
 
+/* Exit codes, 3 as in Apache htpasswd */
+#define ERR_VERIFY     3
+
+enum alg {
+	ALG_DEFAULT = -1,
+	ALG_SHA512,
+	ALG_SHA256,
+	ALG_BCRYPT,
+	ALG_MD5,
+};
+
+static const struct {
+	const char *name;
+	const char *prefix;
+} algs[] = {
+	[ALG_SHA512] = { "SHA-512", "$6$"  },
+	[ALG_SHA256] = { "SHA-256", "$5$"  },
+	[ALG_BCRYPT] = { "bcrypt",  "$2b$" },
+	[ALG_MD5]    = { "MD5",     "$1$"  },
+};
+
+/* What to use, in order, when the system lacks the default */
+static const enum alg fallback[] = { ALG_SHA512, ALG_SHA256, ALG_MD5 };
+
+static int algo   = ALG_DEFAULT;
+static int cost   = 5;		/* bcrypt, 2^cost rounds */
+static int rounds = 0;		/* SHA-2, 0: the default of crypt(), 5000 */
+
 int tfd;
 char tmp[] = "/tmp/htp.XXXXXX";
 struct termios saved;
 
-static void getword(char *word, char *line, char stop)
+/* Returns the rest of line, after the colon, if it is the line of user */
+static char *user_entry(char *line, const char *user)
 {
-	int x = 0, y;
+	size_t len = strlen(user);
 
-	for (x = 0; ((line[x]) && (line[x] != stop)); x++)
-		word[x] = line[x];
+	if (line[0] == '#' || strncmp(line, user, len) || line[len] != ':')
+		return NULL;
 
-	word[x] = '\0';
-	if (line[x])
-		++x;
-	y = 0;
-
-	while ((line[y++] = line[x++]))
-		;
+	return &line[len + 1];
 }
 
 static int get_line(char *s, int n, FILE *f)
@@ -87,16 +110,6 @@ static void putline(FILE *f, char *l)
 static unsigned char itoa64[] =	/* 0 ... 63 => ascii - 64 */
     "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
-static void to64(char *s, long v, size_t len)
-{
-	size_t i;
-
-	for (i = 0; i < len; i++) {
-		*s++ = itoa64[v & 0x3f];
-		v >>= 6;
-	}
-	*s = '\0';
-}
 
 /* getentropy(), then arc4random_buf() which cannot fail, and as a
 ** last resort for systems with neither, /dev/urandom
@@ -143,7 +156,7 @@ static char *get_password(const char *prompt, char *password, size_t len)
 		c = fgetc(stdin);
 		if (c == EOF)
 			break;
-		if (isascii(c) && '\r' != c && '\n' != c)
+		if ('\r' != c && '\n' != c)
 			password[pos++] = c;
 	} while (c != '\n' && pos < len - 1);
 	fputs("\n", stderr);
@@ -155,70 +168,167 @@ static char *get_password(const char *prompt, char *password, size_t len)
 	return pwd;
 }
 
-static void add_password(char *user, FILE *fp)
+/*
+** Read the password from the terminal, asking twice if it is a new
+** one, or one line from stdin if that is a pipe or a file.
+*/
+static int read_password(char *pass, size_t len, int confirm)
 {
-	char pass[100];
-	char *pw;
-	char *cpw;
-	char salt[12] = "$1$"; /* Long enough for MD5 Crypt */
-	size_t index = 3;
-	size_t saltlen = 8;
-	long rnd;
-	const char *md5 = "$1$JASka/..$pV3V31AdjgqQmjTbgTNVu/";
-
-	/* Test if the system supports MD5 passwords */
-	cpw = crypt("123456", md5);
-	if (!cpw || strcmp(cpw, md5)) {
-		/* The system does not support MD5 crypt: reset to default crypt. */
-		saltlen = 2;
-		index = 0;
-	}
+	char again[MAX_STRING_LEN];
 
 	if (!isatty(STDIN_FILENO)) {
-		if (!fgets(pass, sizeof(pass), stdin)) {
-			fprintf(stderr, "Failed reading password from stdin: %s\n", strerror(errno));
-			exit(1);
+		if (!fgets(pass, len, stdin)) {
+			fprintf(stderr, "Failed reading password from stdin.\n");
+			return -1;
 		}
 
-		if (pass[strlen(pass) - 1] == '\n')
-			pass[strlen(pass) - 1] = '\0';
-		pw = pass;
-	} else {
-		pw = get_password("New password: ", pass, sizeof(pass));
-		if (!pw) {
-		fail:
-			fprintf(stderr, "Failed reading password.\n");
-		error:
-			if (tfd != -1)
-				unlink(tmp);
-			exit(1);
-		}
-
-		pw = strdup(pw);
-		cpw = get_password("Re-type password: ", pass, sizeof(pass));
-		if (!pw || !cpw)
-			goto fail;
-
-		if (strcmp(pw, cpw) != 0) {
-			fprintf(stderr, "Passwords do not match, aborting.\n");
-			goto error;
-		}
+		pass[strcspn(pass, "\r\n")] = '\0';
+		return 0;
 	}
 
-	if (get_random(&rnd, sizeof(rnd)) < 0) {
+	if (!get_password(confirm ? "New password: " : "Password: ", pass, len)) {
+		fprintf(stderr, "Failed reading password.\n");
+		return -1;
+	}
+
+	if (!confirm)
+		return 0;
+
+	if (!get_password("Re-type password: ", again, sizeof(again))) {
+		fprintf(stderr, "Failed reading password.\n");
+		return -1;
+	}
+
+	if (strcmp(pass, again)) {
+		fprintf(stderr, "Passwords do not match, aborting.\n");
+		return -1;
+	}
+
+	return 0;
+}
+
+/* The setting for crypt(): what to use and a new random salt */
+static int make_salt(enum alg alg, char *salt, size_t len)
+{
+	unsigned char rnd[22];
+	char str[sizeof(rnd) + 1];
+	size_t i;
+
+	if (get_random(rnd, sizeof(rnd)) < 0) {
 		fprintf(stderr, "Failed to gather random data for salt.\n");
-		goto error;
+		return -1;
 	}
-	to64(&salt[index], rnd, saltlen);
 
+	for (i = 0; i < sizeof(rnd); i++)
+		str[i] = itoa64[rnd[i] & 0x3f];
+	str[i] = '\0';
+
+	switch (alg) {
+	case ALG_SHA512:
+	case ALG_SHA256:
+		if (rounds)
+			snprintf(salt, len, "%srounds=%d$%.16s", algs[alg].prefix, rounds, str);
+		else
+			snprintf(salt, len, "%s%.16s", algs[alg].prefix, str);
+		break;
+
+	case ALG_BCRYPT:
+		/* 128 bits in 22 characters, the last one holds only two */
+		str[21] = ".Oeu"[rnd[21] & 3];
+		snprintf(salt, len, "%s%02d$%.22s", algs[alg].prefix, cost, str);
+		break;
+
+	default:
+		snprintf(salt, len, "%s%.8s", algs[alg].prefix, str);
+		break;
+	}
+
+	return 0;
+}
+
+/* Returns NULL if crypt() on this system does not know alg */
+static char *hash_password(const char *pw, enum alg alg)
+{
+	char salt[64];
+	char *cpw;
+
+	if (make_salt(alg, salt, sizeof(salt)))
+		exit(1);
+
+	/* On failure crypt() returns NULL, or a string starting with '*' */
 	cpw = crypt(pw, salt);
-	if (cpw)
-		fprintf(fp, "%s:%s\n", user, cpw);
-	else
-		fprintf(stderr, "crypt() returned NULL, sorry\n");
+	if (!cpw || strlen(cpw) <= strlen(salt))
+		return NULL;
+	if (strncmp(cpw, algs[alg].prefix, strlen(algs[alg].prefix)))
+		return NULL;
 
-	if (pw != pass)
-		free(pw);
+	return cpw;
+}
+
+static char *new_hash(const char *pw)
+{
+	struct timespec start, end;
+	char *cpw = NULL;
+	size_t i;
+	long ms;
+
+	clock_gettime(CLOCK_MONOTONIC, &start);
+
+	if (algo != ALG_DEFAULT) {
+		if (algo == ALG_BCRYPT && strlen(pw) > 72)
+			fprintf(stderr, "Warning: bcrypt only uses the first 72 bytes of the password.\n");
+
+		cpw = hash_password(pw, algo);
+		if (!cpw) {
+			fprintf(stderr, "%s is not supported by crypt() on this system.\n", algs[algo].name);
+			return NULL;
+		}
+	}
+
+	for (i = 0; !cpw && i < sizeof(fallback) / sizeof(fallback[0]); i++) {
+		cpw = hash_password(pw, fallback[i]);
+		if (cpw && i > 0)
+			fprintf(stderr, "Warning: crypt() on this system lacks SHA-512, using %s.\n",
+				algs[fallback[i]].name);
+	}
+
+	if (!cpw) {
+		fprintf(stderr, "crypt() on this system lacks SHA-512, SHA-256, and MD5, try -B\n");
+		return NULL;
+	}
+
+	/* The server does the same work for every request */
+	clock_gettime(CLOCK_MONOTONIC, &end);
+	ms = (end.tv_sec - start.tv_sec) * 1000 + (end.tv_nsec - start.tv_nsec) / 1000000;
+	if (ms >= 100)
+		fprintf(stderr, "Warning: checking this password takes %ld ms, for every request.\n", ms);
+
+	return cpw;
+}
+
+static int check_hash(const char *pw, const char *hash)
+{
+	char *cpw = crypt(pw, hash);
+
+	return cpw && !strcmp(cpw, hash);
+}
+
+/* Look up the hash of user, returns 0 if found */
+static int find_user(FILE *f, const char *user, char *hash, size_t len)
+{
+	char line[MAX_STRING_LEN];
+	char *entry;
+
+	while (!get_line(line, sizeof(line), f)) {
+		entry = user_entry(line, user);
+		if (!entry)
+			continue;
+
+		snprintf(hash, len, "%s", entry);
+		return 0;
+	}
+
+	return -1;
 }
 
 static int activate_template(char *template, char *file)
@@ -253,10 +363,110 @@ static int activate_template(char *template, char *file)
 	return 0;
 }
 
+/*
+** Write a copy of file to a temp file, with the line for user replaced
+** by entry, or removed if entry is NULL, then copy it back.  This way
+** the file keeps its owner and mode, also when it is a symlink.
+*/
+static int update_file(char *file, int create, const char *user, const char *entry)
+{
+	char line[MAX_STRING_LEN];
+	FILE *tfp, *f = NULL;
+	int found = 0;
+	mode_t um;
+
+	if (!create) {
+		f = fopen(file, "r");
+		if (!f) {
+			fprintf(stderr, "Could not open passwd file %s for reading.\n", file);
+			fprintf(stderr, "Use -c option to create new one.\n");
+			return 1;
+		}
+	}
+
+	/* Restrict temp file to owner; restore umask for the password
+	** file created later so it keeps its regular permissions
+	*/
+	um = umask(077);
+	tfd = mkstemp(tmp);
+	umask(um);
+	if (tfd < 0) {
+		fprintf(stderr, "Could not create temp file: %s\n", strerror(errno));
+		goto err;
+	}
+
+	tfp = fdopen(tfd, "w");
+	if (!tfp) {
+		fprintf(stderr, "Could not open temp file.\n");
+		close(tfd);
+		unlink(tmp);
+		goto err;
+	}
+
+	while (f && !get_line(line, sizeof(line), f)) {
+		if (found || !user_entry(line, user)) {
+			putline(tfp, line);
+			continue;
+		}
+
+		found = 1;
+		if (entry) {
+			printf("Changing password for user %s.\n", user);
+			fprintf(tfp, "%s:%s\n", user, entry);
+		} else {
+			printf("Deleting user %s.\n", user);
+		}
+	}
+
+	if (!found && entry) {
+		printf("Adding user %s.\n", user);
+		fprintf(tfp, "%s:%s\n", user, entry);
+	} else if (!found) {
+		printf("User %s not found.\n", user);
+	}
+
+	if (f)
+		fclose(f);
+	fclose(tfp);
+
+	if (found || entry) {
+		if (activate_template(tmp, file)) {
+			fprintf(stderr, "Failed writing to %s: %s\n", file, strerror(errno));
+			unlink(tmp);
+			return 1;
+		}
+	}
+	unlink(tmp);
+
+	return 0;
+err:
+	if (f)
+		fclose(f);
+	return 1;
+}
+
 static int usage(int code)
 {
-	fprintf(stderr, "Usage: htpasswd [-c] passwordfile username\n");
-	fprintf(stderr, "The -c flag creates a new file.\n");
+	fprintf(stderr,
+		"Usage: htpasswd [-c] [-25Bm] [-C COST] [-r ROUNDS] FILE USER\n"
+		"       htpasswd -b [-c] [-25Bm] [-C COST] [-r ROUNDS] FILE USER PASSWORD\n"
+		"       htpasswd -n [-b] [-25Bm] [-C COST] [-r ROUNDS] USER [PASSWORD]\n"
+		"       htpasswd -D FILE USER\n"
+		"       htpasswd -v [-b] FILE USER [PASSWORD]\n"
+		"\n"
+		"  -2         Use SHA-256\n"
+		"  -5         Use SHA-512, default\n"
+		"  -B         Use bcrypt\n"
+		"  -b         Read password from the command line, instead of asking for it\n"
+		"  -C COST    Cost of bcrypt, 4-17, default: 5\n"
+		"  -c         Create FILE, an existing file is overwritten\n"
+		"  -D         Delete USER from FILE\n"
+		"  -h         This help text\n"
+		"  -i         Read password from stdin, default when stdin is not a terminal\n"
+		"  -m         Use MD5, for old systems only\n"
+		"  -n         Show the result on stdout, do not update any file\n"
+		"  -r ROUNDS  Rounds of SHA-256 and SHA-512, 1000-999999999, default: 5000\n"
+		"  -v         Verify the password of USER in FILE\n");
 
 	return code;
 }
@@ -275,14 +485,106 @@ static void interrupted(int signo)
 
 int main(int argc, char *argv[])
 {
-	int found;
-	mode_t um;
-	FILE *tfp, *f;
-	char user[MAX_STRING_LEN];
-	char pwfilename[MAX_STRING_LEN];
-	char line[MAX_STRING_LEN];
-	char l[MAX_STRING_LEN];
-	char w[MAX_STRING_LEN];
+	int create = 0, batch = 0, show = 0, delete = 0, verify = 0;
+	char *file = NULL, *user, *cpw;
+	char hash[MAX_STRING_LEN];
+	char pass[MAX_STRING_LEN];
+	char *pw = pass;
+	int c, found;
+	FILE *f;
+
+	while ((c = getopt(argc, argv, "25BbC:cDhimnr:v")) != EOF) {
+		switch (c) {
+		case '2':
+			algo = ALG_SHA256;
+			break;
+
+		case '5':
+			algo = ALG_SHA512;
+			break;
+
+		case 'B':
+			algo = ALG_BCRYPT;
+			break;
+
+		case 'b':
+			batch = 1;
+			break;
+
+		case 'C':
+			cost = atoi(optarg);
+			if (cost < 4 || cost > 17) {
+				fprintf(stderr, "%s: the cost must be 4-17\n", argv[0]);
+				return 1;
+			}
+			break;
+
+		case 'c':
+			create = 1;
+			break;
+
+		case 'D':
+			delete = 1;
+			break;
+
+		case 'h':
+			return usage(0);
+
+		case 'i':
+			/* Compat, stdin is read when it is not a terminal */
+			break;
+
+		case 'm':
+			algo = ALG_MD5;
+			break;
+
+		case 'n':
+			show = 1;
+			break;
+
+		case 'r':
+			rounds = atoi(optarg);
+			if (rounds < 1000 || rounds > 999999999) {
+				fprintf(stderr, "%s: the number of rounds must be 1000-999999999\n", argv[0]);
+				return 1;
+			}
+			break;
+
+		case 'v':
+			verify = 1;
+			break;
+
+		default:
+			return usage(1);
+		}
+	}
+
+	if (create + show + delete + verify > 1 || (batch && delete))
+		return usage(1);
+
+	/* FILE USER [PASSWORD], no FILE with -n */
+	if (argc - optind != 2 - show + batch)
+		return usage(1);
+
+	if (!show)
+		file = argv[optind++];
+	user = argv[optind++];
+
+	if (file && (strchr(file, ';') || strchr(file, '>'))) {
+		fprintf(stderr, "%s: filename contains an illegal character\n", argv[0]);
+		return 1;
+	}
+
+	/* The line for a user must fit when the file is read back */
+	if (strlen(user) > 64) {
+		fprintf(stderr, "%s: username is too long\n", argv[0]);
+		return 1;
+	}
+
+	if (strchr(user, ':')) {
+		fprintf(stderr, "%s: username contains an illegal character\n", argv[0]);
+		return 1;
+	}
 
 	if (isatty(STDIN_FILENO) && tcgetattr(STDIN_FILENO, &saved)) {
 		fprintf(stderr, "Cannot query TTY status, sorry: %s\n", strerror(errno));
@@ -291,130 +593,46 @@ int main(int argc, char *argv[])
 
 	tfd = -1;
 	signal(SIGINT, interrupted);
-	if (argc == 4) {
-		if (strcmp(argv[1], "-c"))
-			return usage(1);
 
-		tfp = fopen(argv[2], "w");
-		if (!tfp) {
-			fprintf(stderr, "Could not open passwd file %s for writing.\n", argv[2]);
-			perror("fopen");
+	if (delete)
+		return update_file(file, 0, user, NULL);
+
+	if (batch)
+		pw = argv[optind];
+	else if (read_password(pass, sizeof(pass), !verify))
+		return 1;
+
+	if (verify) {
+		f = fopen(file, "r");
+		if (!f) {
+			fprintf(stderr, "Could not open passwd file %s for reading.\n", file);
 			return 1;
 		}
 
-		if (strlen(argv[2]) > (sizeof(pwfilename) - 1)) {
-			fprintf(stderr, "%s: filename is too long\n", argv[0]);
-			fclose(tfp);
+		found = !find_user(f, user, hash, sizeof(hash));
+		fclose(f);
+		if (!found) {
+			fprintf(stderr, "User %s not found.\n", user);
 			return 1;
 		}
 
-		if (strchr(argv[2], ';') || strchr(argv[2], '>')) {
-			fprintf(stderr, "%s: filename contains an illegal character\n", argv[0]);
-			fclose(tfp);
-			return 1;
+		if (!check_hash(pw, hash)) {
+			fprintf(stderr, "Password verification failed.\n");
+			return ERR_VERIFY;
 		}
 
-		if (strlen(argv[3]) > (sizeof(user) - 1)) {
-			fprintf(stderr, "%s: username is too long\n", argv[0]);
-			fclose(tfp);
-			return 1;
-		}
-
-		if (strchr(argv[3], ':')) {
-			fprintf(stderr, "%s: username contains an illegal character\n", argv[0]);
-			fclose(tfp);
-			return 1;
-		}
-
-		printf("Adding password for %s.\n", argv[3]);
-		add_password(argv[3], tfp);
-		fclose(tfp);
+		printf("Password for user %s correct.\n", user);
 		return 0;
 	}
 
-	if (argc != 3)
-		return usage(1);
-
-	/* Restrict temp file to owner; restore umask for the password
-	** file created later so it keeps its regular permissions
-	*/
-	um = umask(077);
-	tfd = mkstemp(tmp);
-	umask(um);
-	if (tfd < 0) {
-		fprintf(stderr, "Could not create temp file: %s\n", strerror(errno));
+	cpw = new_hash(pw);
+	if (!cpw)
 		return 1;
+
+	if (show) {
+		printf("%s:%s\n", user, cpw);
+		return 0;
 	}
 
-	tfp = fdopen(tfd, "w");
-	if (!tfp) {
-		fprintf(stderr, "Could not open temp file.\n");
-		close(tfd);
-		unlink(tmp);
-		return 1;
-	}
-
-	if (strlen(argv[1]) > (sizeof(pwfilename) - 1)) {
-		fprintf(stderr, "%s: filename is too long\n", argv[0]);
-		goto bail;
-	}
-
-	if (((strchr(argv[1], ';')) != NULL) || ((strchr(argv[1], '>')) != NULL)) {
-		fprintf(stderr, "%s: filename contains an illegal character\n", argv[0]);
-		goto bail;
-	}
-
-	if (strlen(argv[2]) > (sizeof(user) - 1)) {
-		fprintf(stderr, "%s: username is too long\n", argv[0]);
-		goto bail;
-	}
-
-	if ((strchr(argv[2], ':')) != NULL) {
-		fprintf(stderr, "%s: username contains an illegal character\n", argv[0]);
-		goto bail;
-	}
-
-	if (!(f = fopen(argv[1], "r"))) {
-		fprintf(stderr, "Could not open passwd file %s for reading.\n", argv[1]);
-		fprintf(stderr, "Use -c option to create new one.\n");
-	bail:
-		fclose(tfp);
-		unlink(tmp);
-		return 1;
-	}
-	strncpy(user, argv[2], sizeof(user) - 1);
-	user[sizeof(user)-1] = '\0';
-
-	found = 0;
-	while (!get_line(line, MAX_STRING_LEN, f)) {
-		if (found || (line[0] == '#') || (!line[0])) {
-			putline(tfp, line);
-			continue;
-		}
-
-		strcpy(l, line);
-		getword(w, l, ':');
-		if (strcmp(user, w)) {
-			putline(tfp, line);
-			continue;
-		}
-
-		printf("Changing password for user %s.\n", user);
-		add_password(user, tfp);
-		found = 1;
-	}
-
-	if (!found) {
-		printf("Adding user %s.\n", user);
-		add_password(user, tfp);
-	}
-
-	fclose(f);
-	fclose(tfp);
-
-	if (activate_template(tmp, argv[1]))
-		fprintf(stderr, "Failed writing to %s: %s\n", argv[1], strerror(errno));
-	unlink(tmp);
-
-	return 0;
+	return update_file(file, create, user, cpw);
 }

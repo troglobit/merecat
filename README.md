@@ -60,10 +60,13 @@ To protect a directory in your `~USERNAME/public_html/`, create the file
 ```shell
 user@example:~/> cd public_html/Downloads
 user@example:~/public_html/Downloads/> htpasswd -c .htpasswd friend
-Changing password for user friend
 New password: *****
-Re-type new password: *****
+Re-type password: *****
+Adding user friend.
 ```
+
+Passwords are stored as salted SHA-512 hashes.  The tool can also
+verify (`-v`) and delete (`-D`) users, see `htpasswd(1)` for more.
 
 The file also protects all sub-directories.  Both this feature and user
 home directories are enabled by default, they can be disabled with the
