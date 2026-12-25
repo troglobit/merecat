@@ -2073,6 +2073,7 @@ int httpd_location(struct http_conn *hc, char **url)
 			snprintf(*url, len, "%s%s%s%s", loc->path[0] != '/' ? "/" : "", loc->path,
 				 *ptr != '/' && loc->path[plen - 1] != '/' ? "/" : "", ptr);
 			syslog(LOG_DEBUG, "Location match %s -> URL rewrite %s", loc->pattern, *url);
+			hc->location = loc->path;
 
 			return 1;
 		}
@@ -2322,6 +2323,27 @@ static void prepend_dir(char **str, size_t *max, const char *dir)
 	memmove(*str + dlen + 1, *str, slen + 1);
 	memcpy(*str, dir, dlen);
 	(*str)[dlen] = '/';
+}
+
+/* Check that file is dir, or a file in it. */
+static int in_dir(const char *file, const char *dir)
+{
+	char *path = strdup(dir);
+	size_t len;
+	int rc;
+
+	if (!path)
+		return 0;
+
+	de_dotdot(path);
+	len = strlen(path);
+	while (len > 0 && path[len - 1] == '/')
+		len--;
+
+	rc = len == 0 || (!strncmp(file, path, len) && (file[len] == '/' || file[len] == '\0'));
+	free(path);
+
+	return rc;
 }
 
 /* Virtual host mapping. */
@@ -2718,6 +2740,7 @@ void httpd_init_conn_mem(struct http_conn *hc)
 void httpd_init_conn_content(struct http_conn *hc)
 {
 	hc->skip_redirect = 0;
+	hc->location = NULL;
 	hc->read_idx = 0;
 	hc->checked_idx = 0;
 	hc->checked_state = CHST_FIRSTWORD;
@@ -3168,6 +3191,12 @@ int httpd_parse_request(struct http_conn *hc)
 	    (hc->origfilename[0] == '.' && hc->origfilename[1] == '.' &&
 	     (hc->origfilename[2] == '\0' || hc->origfilename[2] == '/'))) {
 		httpd_send_err(hc, 400, httpd_err400title, "", httpd_err400form, "6");
+		return -1;
+	}
+
+	/* A location only gives access to its own path */
+	if (hc->location && !in_dir(hc->origfilename, hc->location)) {
+		httpd_send_err(hc, 400, httpd_err400title, "", httpd_err400form, "10");
 		return -1;
 	}
 

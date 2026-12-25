@@ -263,6 +263,7 @@ struct http_conn {
 
 	void *ssl;		/* Opaque SSL* */
 	int skip_redirect;	/* On location match, skip redirect */
+	char *location;		/* Path of matching location, or NULL */
 };
 
 /* Methods. */
