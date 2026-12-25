@@ -1032,6 +1032,10 @@ send_mime(struct http_conn *hc, int status, char *title, char *encodings,
 		char modbuf[100];
 		char etagbuf[45] = { 0 };
 
+		/* Fill in last_byte_index, if necessary. */
+		if (hc->got_range && (hc->last_byte_index == -1 || hc->last_byte_index >= length))
+			hc->last_byte_index = length - 1;
+
 		if (status == 200 && hc->got_range &&
 		    (hc->last_byte_index >= hc->first_byte_index) &&
 		    ((hc->last_byte_index != length - 1) || (hc->first_byte_index != 0)) &&
@@ -5191,10 +5195,6 @@ sneaky:
 		httpd_send_err(hc, 501, err501title, "", err501form, httpd_method_str(hc->method));
 		return -1;
 	}
-
-	/* Fill in last_byte_index, if necessary. */
-	if (hc->got_range && (hc->last_byte_index == -1 || hc->last_byte_index >= hc->sb.st_size))
-		hc->last_byte_index = hc->sb.st_size - 1;
 
 	figure_mime(hc);
 
