@@ -144,9 +144,10 @@ compression using zlib.
   defaults
 - Command line changes: `-s` now means log to syslog in the foreground,
   symlink checking moved to `-S`.  When built with libConfuse (default)
-  the options `-c`, `-d`, `-g`, `-r`, `-S`, `-u`, and `-v` are dropped
-  in favor of the `.conf` file.  New option `-P PIDFN` overrides the
-  PID file path
+  the options `-d`, `-g`, `-r`, `-S`, `-u`, and `-v` are dropped in
+  favor of the `.conf` file.  The `-c CGI` option remains, it enables
+  CGI when running without a `.conf` file.  New option `-P PIDFN`
+  overrides the PID file path
 - `SIGUSR1` no longer shuts the server down, it toggles the debug log
   level.  Use `SIGTERM` or `SIGINT` to stop the server
 - Apply Debian thttpd `SIGBUS` patch for reading from NFS

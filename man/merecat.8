@@ -92,7 +92,7 @@ are, however, not available when
 is built with support for
 .Pa /etc/merecat.conf ,
 which is the default.  Then the options
-.Fl c , d , g , r , S , u ,
+.Fl d , g , r , S , u ,
 and
 .Fl v ,
 as well as the
@@ -106,11 +106,11 @@ available configuration directives, see
 The options, in their entirety, are as follows:
 .Bl -tag -width Ds
 .It Fl c Ar CGI
-Wildcard pattern for CGI programs.  In the config file this is the title
-of the
-.Cm cgi Qo Ar PATTERN Qc Cm {}
-section.  The default is
+Enable CGI for programs matching this wildcard pattern, e.g.,
 .Qq Ar **.cgi|/cgi-bin/* .
+Use this when running without a config file.  With one, the
+.Cm cgi Qo Ar PATTERN Qc Cm {}
+section takes precedence.
 .Pp
 For more details, see below.
 .It Fl d Ar PATH
@@ -319,7 +319,8 @@ section sets
 see
 .Xr merecat.conf 5 .
 Without one, i.e., when started with only command line options, CGI
-stays disabled.
+is disabled unless enabled with
+.Fl c .
 .Pp
 The number of CGI programs that may run at the same time is limited, by
 default to 50.  When the limit is reached new CGI requests get a

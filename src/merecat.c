@@ -2355,13 +2355,14 @@ static int usage(int code)
 {
 #ifdef HAVE_LIBCONFUSE
 	printf("Usage: %s [OPTIONS] [WEBROOT]\n"
-	       "\n"
-	       "  -f FILE    Configuration file, default: " CONFDIR "/%s.conf\n"
 #else
 	printf("Usage: %s [OPTIONS] [WEBROOT] [HOSTNAME]\n"
+#endif
 	       "\n"
-	       "  -c CGI     CGI pattern to allow, e.g. \"**\", \"**.cgi\", \"/cgi-bin/*\",\n"
-	       "             built-in default: \"" CGI_PATTERN "\"\n"
+	       "  -c CGI     Enable CGI for pattern, e.g. \"**\", \"**.cgi\", \"/cgi-bin/*\"\n"
+#ifdef HAVE_LIBCONFUSE
+	       "  -f FILE    Configuration file, default: " CONFDIR "/%s.conf\n"
+#else
 	       "  -d DIR     Optional DIR to change into after chrooting to WEBROOT\n"
 	       "  -g         Use global password, .htpasswd, and .htaccess files\n"
 #endif
@@ -2452,11 +2453,12 @@ int main(int argc, char **argv)
 #endif
 			   "l:np:P:rsSt:u:vV")) != EOF) {
 		switch (c) {
-#ifndef HAVE_LIBCONFUSE
 		case 'c':
 			cgi_pattern = optarg;
+			cgi_enabled = 1;
 			break;
 
+#ifndef HAVE_LIBCONFUSE
 		case 'd':
 			data_dir = optarg;
 			break;
