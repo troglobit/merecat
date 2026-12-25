@@ -622,13 +622,11 @@ static void clear_connection(connecttab *c, struct timeval *tv)
 			tmr_cancel(c->linger_timer);
 
 		/* release file memory */
+		if (c->hc->file_fd >= 0) {
+			close(c->hc->file_fd);
+			c->hc->file_fd = -1;
+		}
 		if (c->hc->file_address) {
-#ifdef HAVE_SENDFILE
-			if (c->hc->file_fd >= 0) {
-				close(c->hc->file_fd);
-				c->hc->file_fd = -1;
-			}
-#endif
 			mmc_unmap(c->hc->file_address, &c->hc->sb, tv);
 			c->hc->file_address = NULL;
 		}

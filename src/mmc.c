@@ -33,7 +33,6 @@
 #include <unistd.h>
 #include <stdio.h>
 #include <string.h>
-#include <fcntl.h>
 #include <syslog.h>
 #include <errno.h>
 #include <sys/time.h>
@@ -204,19 +203,18 @@ static off_t mmc_icon_open(char *filename, char **buf, struct stat *st)
 }
 #endif /* BUILTIN_ICONS */
 
-void *mmc_map(char *filename, struct stat *st, struct timeval *tv)
+void *mmc_map(int fd, char *filename, struct stat *st, struct timeval *tv)
 {
 	struct stat sb;
 	struct map *m;
 	time_t now;
 	char *buf = NULL;
-	int fd;
 
 	/* Stat the file, if necessary. */
 	if (!st) {
 		st = &sb;
-		if (stat(filename, &sb)) {
-			syslog(LOG_ERR, "stat: %s", strerror(errno));
+		if (fstat(fd, &sb)) {
+			syslog(LOG_ERR, "fstat: %s", strerror(errno));
 			return NULL;
 		}
 	}
@@ -242,11 +240,10 @@ void *mmc_map(char *filename, struct stat *st, struct timeval *tv)
 		return m->addr;
 	}
 
-	/* Open the file. */
-	fd = open(filename, O_RDONLY);
+	/* No file, is it a built-in icon? */
 	if (fd < 0) {
 		if (mmc_icon_open(filename, &buf, &sb)) {
-			syslog(LOG_ERR, "open: %s", strerror(errno));
+			syslog(LOG_ERR, "%s: not open", filename);
 			return NULL;
 		}
 	}
@@ -259,8 +256,6 @@ void *mmc_map(char *filename, struct stat *st, struct timeval *tv)
 	} else {
 		m = malloc(sizeof(struct map));
 		if (!m) {
-			if (!buf)
-				close(fd);
 			syslog(LOG_ERR, "out of memory allocating a struct map");
 
 			return NULL;
@@ -310,15 +305,12 @@ void *mmc_map(char *filename, struct stat *st, struct timeval *tv)
 
 		if (m->addr == (void *)-1) {
 			syslog(LOG_ERR, "mmap: %s", strerror(errno));
-			close(fd);
 			free(m);
 			--alloc_count;
 
 			return NULL;
 		}
 	}
-	if (fd >= 0)
-		close(fd);
 cont:
 	/* Put the map into the hash table. */
 	if (add_hash(m) < 0) {

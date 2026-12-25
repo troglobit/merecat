@@ -2553,13 +2553,12 @@ static char *expand_symlinks(char *path, char **trailer, int no_symlink_check, i
 
 void httpd_close_conn(struct http_conn *hc, struct timeval *now)
 {
+	if (hc->file_fd >= 0) {
+		close(hc->file_fd);
+		hc->file_fd = -1;
+	}
+
 	if (hc->file_address) {
-#ifdef HAVE_SENDFILE
-		if (hc->file_fd >= 0) {
-			close(hc->file_fd);
-			hc->file_fd = -1;
-		}
-#endif
 		mmc_unmap(hc->file_address, &(hc->sb), now);
 		hc->file_address = NULL;
 	}
@@ -4915,6 +4914,30 @@ static int is_cgi(struct http_conn *hc)
 }
 
 /*
+** Open path and stat what was opened, so the checks that follow and
+** the reply are about the same file.  A file we may not read, e.g. an
+** execute-only CGI, is only stat()ed and *fd is set to -1.
+*/
+static int open_file(const char *path, struct stat *st, int *fd)
+{
+	*fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	if (*fd < 0) {
+		if (errno != EACCES)
+			return -1;
+
+		return stat(path, st);
+	}
+
+	if (fstat(*fd, st) < 0) {
+		close(*fd);
+		*fd = -1;
+		return -1;
+	}
+
+	return 0;
+}
+
+/*
 ** Adds Vary: Accept-Encoding to relevant files.  For details, see
 ** https://www.maxcdn.com/blog/accept-encoding-its-vary-important/
 ** TODO: Refactor, too much focus on finding .gz files
@@ -4927,6 +4950,7 @@ static char *mod_headers(struct http_conn *hc)
 	char *match[] = { ".js", ".css", ".xml", ".gz", ".html" };
 	size_t i, len;
 	struct stat st;
+	int fd;
 
 	if (hc->compression_type != COMPRESSION_GZIP)
 		goto done;
@@ -4937,7 +4961,7 @@ static char *mod_headers(struct http_conn *hc)
 	snprintf(fn, len, "%s.gz", hc->expnfilename);
 
 	/* is there a .gz file */
-	if (!stat(fn, &st)) {
+	if (!open_file(fn, &st, &fd) && fd >= 0) {
 		/* Is it world-readable or world-executable? and newer than original */
 		if (st.st_mode & (S_IROTH | S_IXOTH) && st.st_mtime >= hc->sb.st_mtime)
 			serve_dotgz = 1;
@@ -4948,10 +4972,18 @@ static char *mod_headers(struct http_conn *hc)
 		httpd_realloc_str(&hc->expnfilename, &hc->maxexpnfilename, strlen(fn) + 2);
 		strlcpy(hc->expnfilename, fn, hc->maxexpnfilename);
 
-		hc->sb.st_size = st.st_size;
+		if (hc->file_fd >= 0)
+			close(hc->file_fd);
+		hc->file_fd = fd;
+
+		/* Last-Modified is that of the original */
+		st.st_mtime = hc->sb.st_mtime;
+		hc->sb = st;
 		hc->compression_type = COMPRESSION_NONE; /* Compressed already, do not call zlib */
 		httpd_realloc_str(&hc->encodings, &hc->maxencodings, 5);
 		strncpy(hc->encodings, "gzip", hc->maxencodings);
+	} else if (fd >= 0) {
+		close(fd);
 	}
 
 	free(fn);
@@ -4997,8 +5029,8 @@ int httpd_start_request(struct http_conn *hc, struct timeval *now)
 		goto sneaky;
 	}
 
-	/* Stat the file. */
-	if (stat(hc->expnfilename, &hc->sb) < 0) {
+	/* Open and stat the file. */
+	if (open_file(hc->expnfilename, &hc->sb, &hc->file_fd) < 0) {
 		if (ENOENT == errno)
 			httpd_send_err(hc, 404, err404title, "", err404form, hc->encodedurl);
 		else
@@ -5040,7 +5072,12 @@ int httpd_start_request(struct http_conn *hc, struct timeval *now)
 			return -1;
 		}
 
-		/* Check for an index file. */
+		/* Check for an index file, on failure hc->sb is still the directory. */
+		if (hc->file_fd >= 0) {
+			close(hc->file_fd);
+			hc->file_fd = -1;
+		}
+
 		for (i = 0; i < NELEMS(index_names); ++i) {
 			/* +2 = extra slash plus \0, strlen() returns length without \0 */
 			httpd_realloc_str(&hc->indexname, &hc->maxindexname, expnlen + 2 + strlen(index_names[i]));
@@ -5051,7 +5088,7 @@ int httpd_start_request(struct http_conn *hc, struct timeval *now)
 			if (strcmp(hc->indexname, "./") == 0)
 				hc->indexname[0] = '\0';
 			strcat(hc->indexname, index_names[i]);
-			if (stat(hc->indexname, &hc->sb) >= 0)
+			if (open_file(hc->indexname, &hc->sb, &hc->file_fd) >= 0)
 				goto got_one;
 		}
 
@@ -5231,10 +5268,7 @@ sneaky:
 	} else {
 		char *extra = mod_headers(hc);
 
-		hc->file_address = mmc_map(hc->expnfilename, &(hc->sb), now);
-#ifdef HAVE_SENDFILE
-		hc->file_fd = open(hc->expnfilename, O_RDONLY | O_CLOEXEC);
-#endif
+		hc->file_address = mmc_map(hc->file_fd, hc->expnfilename, &(hc->sb), now);
 		if (!hc->file_address) {
 			syslog(LOG_ERR, "mmc_map(%s): cannot find %s", hc->expnfilename, is_icon ? "icon" : "file");
 			if (is_icon)

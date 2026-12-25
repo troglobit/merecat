@@ -366,8 +366,8 @@ extern int httpd_got_request(struct http_conn *hc);
 extern int httpd_parse_request(struct http_conn *hc);
 
 /* Starts sending data back to the client.  In some cases (directories,
-** CGI programs), finishes sending by itself - in those cases, hc->file_fd
-** is <0.  If there is more data to be sent, then hc->file_fd is a file
+** CGI programs), finishes sending by itself - in those cases, hc->file_address
+** is NULL.  If there is more data to be sent, then hc->file_fd is a file
 ** descriptor for the file to send.  If you don't have a current timeval
 ** handy just pass in 0.
 **
