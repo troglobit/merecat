@@ -208,6 +208,9 @@ compression using zlib.
 - Fix `htpasswd` silently producing empty password files on some systems.
   An off-by-one in the salt generator left the salt string unterminated,
   causing `crypt()` to return NULL and skip writing the password entry
+- Fix commented out users in `.htpasswd` still being able to log in,
+  with the `#` as part of their user name.  Also, `htpasswd -D` now
+  removes every line of a user, not only the first
 - Fix `htpasswd` dropping non-ASCII characters from a password typed
   at the terminal, such passwords never matched
 - More `htpasswd` fixes: buffer overflow and EOF hang reading

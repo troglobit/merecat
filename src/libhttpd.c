@@ -1847,7 +1847,7 @@ static int auth_check2(struct http_conn *hc, char *dir)
 
 		/* Split into user and encrypted password. */
 		cryp = strchr(line, ':');
-		if (!cryp)
+		if (!cryp || line[0] == '#')
 			continue;
 		*cryp++ = '\0';
 

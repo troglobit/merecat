@@ -404,12 +404,15 @@ static int update_file(char *file, int create, const char *user, const char *ent
 	}
 
 	while (f && !get_line(line, sizeof(line), f)) {
-		if (found || !user_entry(line, user)) {
+		if (!user_entry(line, user)) {
 			putline(tfp, line);
 			continue;
 		}
 
-		found = 1;
+		/* The server uses the first line of a user, drop any other */
+		if (found++)
+			continue;
+
 		if (entry) {
 			printf("Changing password for user %s.\n", user);
 			fprintf(tfp, "%s:%s\n", user, entry);
@@ -581,7 +584,7 @@ int main(int argc, char *argv[])
 		return 1;
 	}
 
-	if (strchr(user, ':')) {
+	if (strchr(user, ':') || user[0] == '#') {
 		fprintf(stderr, "%s: username contains an illegal character\n", argv[0]);
 		return 1;
 	}

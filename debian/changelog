@@ -19,6 +19,7 @@ merecat (3.00~rc2) unstable; urgency=medium
     - Reject an encoded NUL in the request path, and a Host header
       without a host name
     - Keep location requests inside the path of the location
+    - Fix commented out users in .htpasswd still being able to log in
     - Apply symlink checking also to the shared icons/ and cgi-bin/
     - Open files before checking them, found by Coverity Scan
     - Fix shutdown on SIGTERM and the SIGBUS handler
