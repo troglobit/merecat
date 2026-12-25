@@ -17,6 +17,7 @@ preview:
 	@-sh preview.sh $(PORT)
 
 ## Update html versions of man pages
+.PHONY: doc
 doc:
 	@for file in htpasswd.1 merecat.8 merecat.conf.5 ssi.8; do	\
 		out=www/$$file.html; 					\
