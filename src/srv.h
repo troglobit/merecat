@@ -37,7 +37,7 @@ struct srv {
 	char      *title;
 	char      *host;	/* specific virtual-host, unused for now */
 	uint16_t   port;	/* Server listening port */
-	char      *path;	/* path within chroot/server dir, unused for now */
+	char      *path;	/* Server directory in the web server root */
 
 	int        ssl;		/* HTTPS or HTTP */
 	char      *ssl_proto;

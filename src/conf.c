@@ -197,7 +197,7 @@ int conf_srv(struct srv arr[], size_t len)
 		arr[0].title = "default";
 		arr[0].host  = hostname;
 		arr[0].port  = port;
-		arr[0].path  = path;
+		arr[0].path  = NULL;
 		arr[0].ssl   = 0;
 
 		return 1;
@@ -207,7 +207,7 @@ int conf_srv(struct srv arr[], size_t len)
 		arr[0].title = "default";
 		arr[0].host  = cfg_getstr(cfg, "hostname");
 		arr[0].port  = cfg_getint(cfg, "port");
-		arr[0].path  = path;
+		arr[0].path  = NULL;
 
 		conf_ssl(&arr[0], cfg);
 
@@ -283,7 +283,7 @@ static int read_config(char *fn)
 	cfg_opt_t server_opts[] = {
 		CFG_STR ("hostname",   hostname, CFGF_NONE),
 		CFG_INT ("port",       port, CFGF_NONE),
-		CFG_STR ("path",       path, CFGF_NONE),
+		CFG_STR ("path",       NULL, CFGF_NONE),
 		CFG_SEC ("location",   location_opts, CFGF_MULTI | CFGF_TITLE),
 		CFG_SEC ("ssl",        ssl_opts, CFGF_MULTI),
 		CFG_SEC ("redirect",   redirect_opts, CFGF_MULTI | CFGF_TITLE),

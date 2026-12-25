@@ -272,6 +272,8 @@ static void free_httpd_server(struct httpd *hs)
 		free(hs->binding_hostname);
 	if (hs->cwd)
 		free(hs->cwd);
+	if (hs->root)
+		free(hs->root);
 	if (hs->cgi_pattern)
 		free(hs->cgi_pattern);
 	if (hs->cgi_tracker)
@@ -1363,8 +1365,8 @@ void httpd_send_err(struct http_conn *hc, int status, char *title, const char *e
 #ifdef ERR_DIR
 	char filename[1000];
 
-	/* Try virtual host error page. */
-	if (hc->hs->vhost && hc->hostdir[0] != '\0') {
+	/* Try virtual host, or server directory, error page. */
+	if (hc->hostdir[0] != '\0') {
 		snprintf(filename, sizeof(filename), "%s/%s/err%d.html", hc->hostdir, ERR_DIR, status);
 		if (send_err_file(hc, status, title, extraheads, filename))
 			return;
@@ -1519,7 +1521,7 @@ static int access_check(struct http_conn *hc, char *dir)
 		dir = tmp;
 	}
 
-	if (hc->hs->vhost && hc->hostdir[0] != '\0')
+	if (hc->hostdir[0] != '\0')
 		topdir = hc->hostdir;
 	else
 		topdir = ".";
@@ -1723,7 +1725,7 @@ static int auth_check(struct http_conn *hc, char *dir)
 		dir = tmp;
 	}
 
-	if (hc->hs->vhost && hc->hostdir[0] != '\0')
+	if (hc->hostdir[0] != '\0')
 		topdir = hc->hostdir;
 	else
 		topdir = ".";
@@ -1987,6 +1989,57 @@ int httpd_redirect(struct http_conn *hc)
 	}
 
 	return 0;
+}
+
+/*
+** Serve the files of this server from path, a directory in the web
+** server root.  Like a virtual host directory, only selected by the
+** server the request came in on instead of by its Host: header.
+*/
+int httpd_root_set(struct httpd *hs, const char *path)
+{
+	struct stat st;
+	char *root;
+	size_t len;
+
+	if (!hs || !path) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	root = strdup(path);
+	if (!root)
+		return -1;
+
+	de_dotdot(root);
+	len = strlen(root);
+	while (len > 0 && root[len - 1] == '/')
+		root[--len] = 0;
+
+	if (len == 0 || !strcmp(root, ".")) {
+		free(root);
+		return 0;
+	}
+
+	if (!strcmp(root, "..") || (len > 3 && !strcmp(&root[len - 3], "/.."))) {
+		errno = EINVAL;
+		goto err;
+	}
+
+	if (stat(root, &st) < 0)
+		goto err;
+	if (!S_ISDIR(st.st_mode)) {
+		errno = ENOTDIR;
+		goto err;
+	}
+
+	free(hs->root);
+	hs->root = root;
+
+	return 0;
+err:
+	free(root);
+	return -1;
 }
 
 /*
@@ -2259,13 +2312,24 @@ static int is_vhost_shared(char *path)
 }
 
 
+/* Prepend dir and a slash to str, in place. */
+static void prepend_dir(char **str, size_t *max, const char *dir)
+{
+	size_t dlen = strlen(dir);
+	size_t slen = strlen(*str);
+
+	httpd_realloc_str(str, max, dlen + slen + 1);
+	memmove(*str + dlen + 1, *str, slen + 1);
+	memcpy(*str, dir, dlen);
+	(*str)[dlen] = '/';
+}
+
 /* Virtual host mapping. */
 static int vhost_map(struct http_conn *hc)
 {
 	sockaddr_t sa;
 	socklen_t sz;
-	char *cp1, *temp;
-	size_t len;
+	char *cp1;
 #ifdef VHOST_DIRLEVELS
 	int i;
 	char *cp2;
@@ -2325,20 +2389,10 @@ static int vhost_map(struct http_conn *hc)
 	strlcpy(hc->hostdir, hc->hostname, hc->maxhostdir);
 #endif /* VHOST_DIRLEVELS */
 
-	/* Prepend hostdir to the filename. */
-	len  = strlen(hc->expnfilename);
-	temp = strdup(hc->expnfilename);
-	httpd_realloc_str(&hc->expnfilename, &hc->maxexpnfilename, strlen(hc->hostdir) + 2 + len);
-	strlcpy(hc->expnfilename, hc->hostdir, hc->maxexpnfilename);
-
 	/* Skip any port number */
-	cp1 = strrchr(hc->expnfilename, ':');
+	cp1 = strrchr(hc->hostdir, ':');
 	if (cp1)
 		*cp1 = 0;
-
-	strlcat(hc->expnfilename, "/", hc->maxexpnfilename);
-	strlcat(hc->expnfilename, temp, hc->maxexpnfilename);
-	free(temp);
 
 	return 1;
 }
@@ -3386,6 +3440,19 @@ int httpd_parse_request(struct http_conn *hc)
 		}
 	}
 
+	/* Serve from the directory of the server, and virtual host, if any */
+	if (!hc->skip_redirect && !hc->tildemapped) {
+		if (hc->hs->root && hc->hostdir[0] != '\0') {
+			prepend_dir(&hc->hostdir, &hc->maxhostdir, hc->hs->root);
+		} else if (hc->hs->root) {
+			httpd_realloc_str(&hc->hostdir, &hc->maxhostdir, strlen(hc->hs->root));
+			strlcpy(hc->hostdir, hc->hs->root, hc->maxhostdir);
+		}
+
+		if (hc->hostdir[0] != '\0')
+			prepend_dir(&hc->expnfilename, &hc->maxexpnfilename, hc->hostdir);
+	}
+
 	/* Expand all symbolic links in the filename.  This also gives us
 	** any trailing non-existing components, for pathinfo.
 	*/
@@ -3397,7 +3464,7 @@ int httpd_parse_request(struct http_conn *hc)
 	}
 
 	/* Fall back to shared (restricted) top-level directory for missing files */
-	if (!hc->skip_redirect && hc->hs->vhost && is_vhost_shared(pi)) {
+	if (!hc->skip_redirect && hc->hostdir[0] != '\0' && is_vhost_shared(pi)) {
 		httpd_realloc_str(&hc->expnfilename, &hc->maxexpnfilename, strlen(pi) + 1);
 		strlcpy(hc->expnfilename, pi, hc->maxexpnfilename);
 		httpd_realloc_str(&hc->pathinfo, &hc->maxpathinfo, 1);
@@ -4893,7 +4960,7 @@ static int is_cgi(struct http_conn *hc)
 	assert(hc->hs);
 
 	fn = hc->expnfilename;
-	if (hc->hs->vhost) {
+	if (hc->hostdir[0] != '\0') {
 		int len;
 		char buf[256];
 
@@ -4902,7 +4969,7 @@ static int is_cgi(struct http_conn *hc)
 			fn += len;
 	}
 
-	/* With the vhost prefix out of the way we can match CGI patterns */
+	/* With the hostdir prefix out of the way we can match CGI patterns */
 	if (hc->hs->cgi_pattern && match(hc->hs->cgi_pattern, fn))
 		return 1;
 

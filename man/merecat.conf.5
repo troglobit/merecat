@@ -329,6 +329,9 @@ sections.  A server section needs an
 section of its own to enable HTTPS.
 .It Cm }
 .It Cm server Ar name Cm {
+Up to 2
+.Cm server
+sections may be configured.
 .Bl -tag -offset "" -compact
 .It Cm port = Ar PORT
 Server port to listen to.  Defaults to 80, or 443 for a server with an
@@ -339,6 +342,29 @@ setting is not used by server sections.
 .It Cm hostname = Ar HOSTNAME
 The hostname, or address, this server binds to.  The default is to bind
 to all addresses.
+.It Cm path = Ar DIR
+Serve the files of this server from
+.Ar DIR ,
+a directory in the web server root.  The default is the web server root
+itself.  Use this to give two servers different content.  The directory
+must exist when
+.Nm merecat
+starts.
+.Pp
+This works like a virtual host directory, with the server selecting the
+directory instead of the
+.Qq Host:
+header.  The shared
+.Pa icons/ ,
+.Pa cgi-bin/ ,
+and
+.Pa errors/
+in the web server root are available also to a server with a
+.Cm path .
+With
+.Cm virtual-host = true
+the virtual host directories are looked up in
+.Ar DIR .
 .It Cm ssl Cm { Ar ... Cm }
 Same settings as the global section, above, for this server.  HTTPS is
 only enabled for a server that has this section.

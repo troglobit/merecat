@@ -167,6 +167,7 @@ struct httpd {
 	char *charset;
 	int   max_age;
 	char *cwd;
+	char *root;		/* Server directory in cwd, or NULL */
 
 	int listen4_fd;
 	int listen6_fd;
@@ -306,6 +307,9 @@ extern int httpd_cgi_init(struct httpd *hs, int enabled, char *cgi_pattern, int 
 
 /* Enable HTTP redirect -- Note: O(n) lookup per HTTP request */
 extern int httpd_redirect_add(struct httpd *hs, int code, char *pattern, char *location);
+
+/* Serve files from a directory in the web server root */
+extern int httpd_root_set(struct httpd *hs, const char *path);
 
 /* Server location matching, overrides httpd cwd on match  */
 extern int httpd_location_add(struct httpd *hs, char *pattern, char *path);

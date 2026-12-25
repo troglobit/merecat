@@ -162,7 +162,7 @@ struct httpd *srv_init(struct srv *srv)
 	int gotv4, gotv6;
 
 	syslog(LOG_DEBUG, "Initializing server %s: port %d, ssl %s, path %s",
-	       srv->title, srv->port, srv->ssl ? "on" : "off", srv->path);
+	       srv->title, srv->port, srv->ssl ? "on" : "off", srv->path ?: path);
 
 	/* Resolve default port */
 	if (!srv->port)
@@ -187,7 +187,7 @@ struct httpd *srv_init(struct srv *srv)
 	/* Initialize the HTTP layer.  Got to do this before giving up root,
 	** so that we can bind to a privileged port.
 	*/
-	hs = httpd_init(hostname, srv->port, ctx, charset, max_age, srv->path,
+	hs = httpd_init(hostname, srv->port, ctx, charset, max_age, path,
 			0, no_symlink_check, do_vhost, do_global_passwd,
 			url_pattern, local_pattern,
 			no_empty_referers, do_list_dotfiles);
@@ -196,6 +196,12 @@ struct httpd *srv_init(struct srv *srv)
 
 	if (httpd_cgi_init(hs, cgi_enabled, cgi_pattern, cgi_limit, cgi_setenv, cgi_setenv_len))
 		goto release;
+
+	if (srv->path && httpd_root_set(hs, srv->path)) {
+		syslog(LOG_ERR, "Invalid path \"%s\" in server %s: %s",
+		       srv->path, srv->title, strerror(errno));
+		exit(1);
+	}
 
 	for (i = 0; i < NELEMS(srv->redirect); i++)
 		httpd_redirect_add(hs, srv->redirect[i].code,
