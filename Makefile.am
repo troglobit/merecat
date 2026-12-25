@@ -1,6 +1,6 @@
 SUBDIRS                   = src www man tests
 doc_DATA                  = README.md LICENSE doc/ChangeLog.md
-EXTRA_DIST                = README.md LICENSE doc/ChangeLog.md throttle.conf merecat.conf
+EXTRA_DIST                = README.md LICENSE doc/ChangeLog.md doc/throttle.conf merecat.conf
 DISTCHECK_CONFIGURE_FLAGS = --with-systemd=$$dc_install_base/$(systemd) \
                             --enable-htaccess --enable-htpasswd
 

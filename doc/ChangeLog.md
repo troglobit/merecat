@@ -92,6 +92,8 @@ compression using zlib.
 
 - Add support for server location directive, similar to nginx but with
   security limitations and native vhost support native to thttpd
+- Add `path` setting to server sections, to serve the files of a server
+  from its own directory in the web server root
 - Add gzip deflate compression when built with zlib, also compress
   HEAD as well as GET requests
 - Add true `Connection: keep-alive` support
