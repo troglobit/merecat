@@ -1231,6 +1231,10 @@ static void send_response(struct http_conn *hc, int status, char *title, const c
 	char defanged_arg[1000], buf[2000];
 
 	send_mime(hc, status, title, "", extraheads, "text/html; charset=%s", (off_t) - 1, (time_t)0);
+	/* No reply to HEAD has a body, the next reply would come after it */
+	if (hc->method == METHOD_HEAD)
+		return;
+
 	snprintf(buf, sizeof(buf), "<!DOCTYPE html>\n"
 		 "<html>\n"
 		 " <head>\n"
@@ -1392,6 +1396,9 @@ static int send_err_file(struct http_conn *hc, int status, char *title, const ch
 
 	send_mime(hc, status, title, "", extraheads, "text/html; charset=%s", (off_t) - 1, (time_t)0);
 	for (;;) {
+		if (hc->method == METHOD_HEAD)
+			break;
+
 		r = fread(buf, 1, sizeof(buf) - 1, fp);
 		if (r == 0)
 			break;
@@ -1401,7 +1408,8 @@ static int send_err_file(struct http_conn *hc, int status, char *title, const ch
 	(void)fclose(fp);
 
 #ifdef ERR_APPEND_SERVER_INFO
-	send_response_tail(hc);
+	if (hc->method != METHOD_HEAD)
+		send_response_tail(hc);
 #endif
 
 	return 1;

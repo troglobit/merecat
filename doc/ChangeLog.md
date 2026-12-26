@@ -327,6 +327,8 @@ compression using zlib.
   Length` that is not a plain number, and any `Transfer-Encoding`, is
   now a bad request, and a CGI program gets no more of the body than
   its length
+- Fix error replies to `HEAD` requests coming with the error page.  On
+  a kept connection the page was in the way of the next reply
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled
