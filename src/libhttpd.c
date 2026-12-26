@@ -983,7 +983,19 @@ void httpd_send_response(struct http_conn *hc)
 
 	/* Send any buffered response (error pages, redirects, etc.). */
 	if (hc->responselen > 0) {
-		httpd_write(hc, hc->response, hc->responselen);
+		ssize_t rc = httpd_write(hc, hc->response, hc->responselen);
+
+		/* The main process does not wait for the client.  What is
+		** left stays in the buffer, for the caller to send later.
+		*/
+		if (!sub_process && (rc >= 0 || errno == EAGAIN || errno == EWOULDBLOCK)) {
+			if (rc > 0) {
+				hc->responselen -= rc;
+				memmove(hc->response, &hc->response[rc], hc->responselen);
+			}
+			return;
+		}
+
 		hc->responselen = 0;
 	}
 }
@@ -4188,7 +4200,6 @@ static int child_ls(struct http_conn *hc, DIR *dirp)
 		syslog(LOG_ERR, "tmpfile: %s", strerror(errno));
 error:
 		httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
-		httpd_send_response(hc);
 		return 1;
 	}
 
@@ -4244,20 +4255,20 @@ error:
 		goto error;
 	}
 
-	send_mime(hc, 200, ok200title, "", "", "text/html; charset=%s", (off_t) - 1, hc->sb.st_mtime);
-	httpd_send_response(hc);
-
 	rewind(fp);
 	if (fread(buf, (size_t)len, 1, fp) != 1) {
 		syslog(LOG_ERR, "Failed reading dirlisting tempfile: %s", strerror(errno));
 		free(buf);
 		(void)fclose(fp);
-		return 1;
+		goto error;
 	}
-	if (httpd_write(hc, buf, (size_t)len) <= 0) {
-		if (hc->errmsg)
-			syslog(LOG_ERR, "Failed sending dirlisting to client: %s", hc->errmsg);
-	}
+
+	/* The listing goes out with the headers, when the client takes it */
+	send_mime(hc, 200, ok200title, "", "", "text/html; charset=%s", (off_t) - 1, hc->sb.st_mtime);
+	httpd_realloc_str(&hc->response, &hc->maxresponse, hc->responselen + len);
+	memcpy(&hc->response[hc->responselen], buf, len);
+	hc->responselen += len;
+	hc->response[hc->responselen] = '\0';
 
 	free(buf);
 	(void)fclose(fp);

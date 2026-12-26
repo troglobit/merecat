@@ -197,6 +197,7 @@ static int httpd_conn_count;
 #define CNST_SSL_ACCEPTING    9  /* TLS handshake in progress */
 #define CNST_PROXY_BODY      10  /* Buffering request body, conn_fd in fdwatch */
 #define CNST_PROXY_RELAY     11  /* Waiting for more response body, both fds in fdwatch */
+#define CNST_FLUSHING        12  /* Rest of a reply made up in memory */
 
 /* How the end of a proxied response body is found */
 #define PROXY_FRAME_NONE      0  /* Backend closes the connection */
@@ -690,8 +691,47 @@ static void finish_connection(connecttab *c, struct timeval *tv)
 	/* If we haven't actually sent the buffered response yet, do so now. */
 	httpd_send_response(c->hc);
 
+	/* The client did not take all of it, the rest goes when it does */
+	if (c->hc->responselen > 0) {
+		if (c->conn_state != CNST_PAUSING && !proxy_backend_state(c))
+			fdwatch_del_fd(c->hc->conn_fd);
+		if (c->wakeup_timer) {
+			tmr_cancel(c->wakeup_timer);
+			c->wakeup_timer = NULL;
+		}
+		proxy_close(c);
+
+		c->conn_state = CNST_FLUSHING;
+		c->active_at = tv->tv_sec;
+		fdwatch_add_fd(c->hc->conn_fd, c, FDW_WRITE);
+		return;
+	}
+
 	/* And clear. */
 	clear_connection(c, tv);
+}
+
+
+static void handle_flush(connecttab *c, struct timeval *tv)
+{
+	struct http_conn *hc = c->hc;
+	ssize_t sz;
+
+	sz = httpd_write(hc, hc->response, hc->responselen);
+	if (sz < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK))
+		return;
+
+	if (sz <= 0) {
+		hc->do_keep_alive = 0;
+		hc->responselen = 0;
+	} else {
+		c->active_at = tv->tv_sec;
+		hc->responselen -= sz;
+		memmove(hc->response, &hc->response[sz], hc->responselen);
+	}
+
+	if (hc->responselen == 0)
+		clear_connection(c, tv);
 }
 
 
@@ -2151,6 +2191,7 @@ static void idle(arg_t arg, struct timeval *now)
 
 		case CNST_SENDING:
 		case CNST_PAUSING:
+		case CNST_FLUSHING:
 			if (now->tv_sec - c->active_at >= IDLE_SEND_TIMELIMIT) {
 				syslog(LOG_INFO, "%.80s: connection timed out sending",
 				       httpd_client(c->hc));
@@ -2988,6 +3029,10 @@ int main(int argc, char **argv)
 
 				case CNST_SENDING:
 					handle_send_file(ct, &tv);
+					break;
+
+				case CNST_FLUSHING:
+					handle_flush(ct, &tv);
 					break;
 
 				case CNST_LINGERING:
