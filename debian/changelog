@@ -24,6 +24,15 @@ merecat (3.00~rc2) unstable; urgency=medium
   * Notable fixes:
     - Fix several memory safety issues in request handling
     - Fix garbage client address for requests with X-Forwarded-For
+    - Fix CGI, PHP, and SSI over HTTPS
+    - Fix .htaccess rules, the first rule that matches applies
+    - Proxy: apply .htaccess and .htpasswd to requests for a backend
+    - Fix the server stalling on large files, on a proxy client that
+      does not read, and on a file truncated while being sent
+    - Fix CGI helper processes that never went away
+    - Fix handling of request bodies on kept connections, and of HEAD
+      requests that get an error reply
+    - ETag is now made from the size and time stamp of the file
     - Fix HSTS header ending up in the body of OPTIONS replies
     - Reject an encoded NUL in the request path, and a Host header
       without a host name
