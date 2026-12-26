@@ -312,6 +312,10 @@ compression using zlib.
   it, and the end of a very long line is no longer read as a user
 - Fix the shared `cgi-bin` and `icons` directories being accepted as
   the name of a virtual host
+- Fix the server reading the whole file, to make the `ETag`, before
+  every reply.  A request for a large file kept all other clients
+  waiting.  The `ETag` is now made from the size and time stamp of the
+  file
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

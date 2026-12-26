@@ -1126,19 +1126,13 @@ send_mime(struct http_conn *hc, int status, char *title, char *encodings,
 		if (content_encoding(hc, encodings, buf, sizeof(buf)))
 			add_response(hc, buf);
 
-		/* EntityTag -- https://en.wikipedia.org/wiki/HTTP_ETag */
-		if (hc->file_address) {
-			uint8_t dig[MD5_DIGEST_LENGTH];
-			MD5_CTX ctx;
-
-			MD5Init(&ctx);
-			MD5Update(&ctx, (const u_int8_t *)hc->file_address, length);
-			MD5Final(dig, &ctx);
-			snprintf(etagbuf, sizeof(etagbuf),
-				 "ETag: \"%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x\"\r\n",
-				 dig[0], dig[1], dig[2], dig[3], dig[4], dig[5], dig[6], dig[7],
-				 dig[8], dig[9], dig[10], dig[11], dig[12], dig[13], dig[14], dig[15]);
-		}
+		/* EntityTag -- https://en.wikipedia.org/wiki/HTTP_ETag
+		 * From what stat() says of the file, like other servers,
+		 * reading all of a large file here would keep everyone waiting.
+		 */
+		if (hc->file_address)
+			snprintf(etagbuf, sizeof(etagbuf), "ETag: \"%llx-%llx\"\r\n",
+				 (unsigned long long)hc->sb.st_mtime, (unsigned long long)hc->sb.st_size);
 
 		s100 = status / 100;
 		int effective_max_age = hc->hs->max_age;

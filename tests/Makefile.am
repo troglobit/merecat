@@ -1,7 +1,7 @@
 EXTRA_DIST       = merecat.conf start.sh stop.sh
 EXTRA_DIST      += cgi.sh gzip.sh redirect.sh location.sh php.sh proxy.sh setenv.sh
 EXTRA_DIST      += dirlisting.sh htpasswd.sh htaccess.sh ssi.sh index-order.sh
-EXTRA_DIST      += memory.sh nul.sh path.sh htroot.sh ssi-exec.sh forwarded.sh tls.sh vhost.sh
+EXTRA_DIST      += memory.sh nul.sh path.sh htroot.sh ssi-exec.sh forwarded.sh tls.sh vhost.sh cache.sh
 CLEANFILES       = *~ *.trs *.log
 TEST_EXTENSIONS  = .sh
 
@@ -25,5 +25,6 @@ TESTS           += ssi-exec.sh
 TESTS           += forwarded.sh
 TESTS           += tls.sh
 TESTS           += vhost.sh
+TESTS           += cache.sh
 TESTS           += memory.sh
 TESTS           += stop.sh
