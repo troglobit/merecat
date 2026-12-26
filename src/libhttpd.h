@@ -212,6 +212,8 @@ struct http_conn {
 	char *pathinfo;
 	char *query;
 	char *referer;
+	char *forwarded;	/* X-Forwarded-For, as the client sent it */
+	size_t maxforwarded;
 	char *useragent;
 	char *accept;
 	char *accepte;
@@ -430,8 +432,8 @@ extern void httpd_realloc_read_buf(struct http_conn *hc, size_t new_len);
 /* Format a network socket to a string representation. */
 extern char *httpd_ntoa(sockaddr_t *sa);
 
-/* Convert string address to socket address */
-extern int httpd_aton(char *address, sockaddr_t *sa);
+/* Trust a proxy, ADDRESS[/LEN], to say who it forwards for */
+extern int httpd_trust_proxy(const char *spec);
 
 /* Return port from sockaddr */
 extern short httpd_port(sockaddr_t *sa);

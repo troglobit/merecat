@@ -38,6 +38,7 @@
 #endif
 
 #include "conf.h"
+#include "libhttpd.h"
 #include "merecat.h"
 
 static cfg_t *cfg = NULL;
@@ -327,6 +328,7 @@ static int read_config(char *fn)
 		CFG_STR ("hostname", hostname, CFGF_NONE),
 		CFG_BOOL("virtual-host", do_vhost, CFGF_NONE),
 		CFG_STR ("user-agent-deny", useragent_deny, CFGF_NONE),
+		CFG_STR_LIST("trusted-proxy", NULL, CFGF_NONE),
 		CFG_SEC ("cgi", cgi_opts, CFGF_MULTI | CFGF_TITLE),
 		CFG_SEC ("php", php_opts, CFGF_MULTI | CFGF_TITLE),
 		CFG_SEC ("ssi", ssi_opts, CFGF_MULTI | CFGF_TITLE),
@@ -334,6 +336,7 @@ static int read_config(char *fn)
 		CFG_SEC ("server", server_opts, CFGF_MULTI | CFGF_TITLE),
 		CFG_END ()
 	};
+	size_t i;
 	int rc = 0;
 
 	cfg = cfg_init(opts, CFGF_NONE);
@@ -393,6 +396,15 @@ static int read_config(char *fn)
 	if (compression_level > Z_BEST_COMPRESSION)
 		compression_level = Z_BEST_COMPRESSION;
 #endif
+
+	for (i = 0; i < cfg_size(cfg, "trusted-proxy"); i++) {
+		char *proxy = cfg_getnstr(cfg, "trusted-proxy", i);
+
+		if (httpd_trust_proxy(proxy)) {
+			syslog(LOG_ERR, "Invalid trusted-proxy '%s', expected ADDRESS[/LEN]", proxy);
+			goto error;
+		}
+	}
 
 	conf_cgi(cfg_getnsec(cfg, "cgi", 0));
 	conf_php(cfg_getnsec(cfg, "php", 0));

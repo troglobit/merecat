@@ -21,6 +21,7 @@ still has a limited feature set:
  - Custom error pages, also per virtual host
  - Server-Side Includes (SSI), for `.shtml` pages
  - User-Agent blocking (`user-agent-deny`), to keep bad bots out
+ - Runs behind other proxies (`trusted-proxy`), and still sees the client
  - HTTPS support using OpenSSL/LibreSSL, works with [Let's Encrypt][]!
  - Dual server support, both HTTP/HTTPS from one process
  - HTTP redirect, to gently redirect from HTTP server to HTTPS
@@ -327,6 +328,14 @@ server secure {
 Everything else is served from the web server root as usual.  The
 backend sees the client in the `X-Forwarded-For`, `X-Real-IP`, and
 `X-Forwarded-Proto` headers.
+
+When Merecat itself runs behind a proxy, list that proxy in the
+`trusted-proxy` setting to get the real client in the log, in
+`REMOTE_ADDR`, and for `.htaccess` files:
+
+```
+trusted-proxy = { "127.0.0.1", "10.0.0.0/8" }
+```
 
 When the backend URL has a path, it replaces the part of the URL that
 matched the pattern.  Here `/app/login` is forwarded as `/login`:

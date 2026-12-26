@@ -2630,6 +2630,7 @@ void httpd_destroy_conn(struct http_conn *hc)
 		free(hc->query);
 		free(hc->accept);
 		free(hc->accepte);
+		free(hc->forwarded);
 		free(hc->reqhost);
 		free(hc->hostdir);
 		free(hc->remoteuser);
@@ -2659,7 +2660,7 @@ void httpd_init_conn_mem(struct http_conn *hc)
 	httpd_realloc_str(&hc->read_buf, &hc->read_size, 16384);
 	hc->maxdecodedurl = hc->maxorigfilename =  hc->maxindexname =
 		hc->maxexpnfilename = hc->maxencodings = hc->maxpathinfo = hc->maxquery = hc->maxaccept =
-		hc->maxaccepte = hc->maxreqhost = hc->maxhostdir = hc->maxremoteuser = hc->maxresponse = 0;
+		hc->maxaccepte = hc->maxreqhost = hc->maxhostdir = hc->maxremoteuser = hc->maxresponse = hc->maxforwarded = 0;
 
 	httpd_realloc_str(&hc->decodedurl, &hc->maxdecodedurl, 1);
 	httpd_realloc_str(&hc->origfilename, &hc->maxorigfilename, 1);
@@ -2670,6 +2671,7 @@ void httpd_init_conn_mem(struct http_conn *hc)
 	httpd_realloc_str(&hc->query, &hc->maxquery, 0);
 	httpd_realloc_str(&hc->accept, &hc->maxaccept, 0);
 	httpd_realloc_str(&hc->accepte, &hc->maxaccepte, 0);
+	httpd_realloc_str(&hc->forwarded, &hc->maxforwarded, 0);
 	httpd_realloc_str(&hc->reqhost, &hc->maxreqhost, 0);
 	httpd_realloc_str(&hc->hostdir, &hc->maxhostdir, 0);
 	httpd_realloc_str(&hc->remoteuser, &hc->maxremoteuser, 0);
@@ -2720,6 +2722,9 @@ void httpd_init_conn_content(struct http_conn *hc)
 	hc->query[0] = '\0';
 	hc->referer = "";
 	hc->useragent = "";
+	hc->forwarded[0] = '\0';
+	/* A kept connection still has the client of its last request */
+	strlcpy(hc->client.address, httpd_ntoa(&hc->client), sizeof(hc->client.address));
 	hc->accept[0] = '\0';
 	hc->accepte[0] = '\0';
 	hc->acceptl = "";
@@ -3013,6 +3018,132 @@ int httpd_got_request(struct http_conn *hc)
 }
 
 
+/* Proxies that we take the word of, for who their client is */
+struct trusted {
+	struct trusted *next;
+	int             family;
+	unsigned char   addr[16];
+	int             bits;
+};
+
+static struct trusted *trusted_proxies;
+
+/* Address as bytes, IPv4-mapped IPv6 as IPv4.  Returns the length, or 0. */
+static int addr_bytes(const char *str, int *family, unsigned char addr[16])
+{
+	if (inet_pton(AF_INET, str, addr) == 1) {
+		*family = AF_INET;
+		return 4;
+	}
+
+	if (inet_pton(AF_INET6, str, addr) != 1)
+		return 0;
+
+	if (IN6_IS_ADDR_V4MAPPED((struct in6_addr *)addr)) {
+		memmove(addr, &addr[12], 4);
+		*family = AF_INET;
+		return 4;
+	}
+	*family = AF_INET6;
+
+	return 16;
+}
+
+/* Trust a proxy, or a network of them, given as ADDRESS[/LEN] */
+int httpd_trust_proxy(const char *spec)
+{
+	struct trusted t = { 0 }, *tp;
+	char buf[80], *len;
+
+	if (strlcpy(buf, spec, sizeof(buf)) >= sizeof(buf))
+		return -1;
+
+	len = strchr(buf, '/');
+	if (len)
+		*len++ = 0;
+
+	t.bits = addr_bytes(buf, &t.family, t.addr) * 8;
+	if (!t.bits)
+		return -1;
+
+	if (len) {
+		char *end;
+		long val = strtol(len, &end, 10);
+
+		if (!*len || *end || val < 0 || val > t.bits)
+			return -1;
+		t.bits = val;
+	}
+
+	tp = malloc(sizeof(*tp));
+	if (!tp)
+		return -1;
+
+	*tp = t;
+	tp->next = trusted_proxies;
+	trusted_proxies = tp;
+
+	return 0;
+}
+
+static int is_trusted(int family, const unsigned char *addr)
+{
+	struct trusted *tp;
+
+	for (tp = trusted_proxies; tp; tp = tp->next) {
+		int bytes = tp->bits / 8;
+		int rem   = tp->bits % 8;
+
+		if (tp->family != family || memcmp(tp->addr, addr, bytes))
+			continue;
+
+		if (!rem || !((tp->addr[bytes] ^ addr[bytes]) >> (8 - rem)))
+			return 1;
+	}
+
+	return 0;
+}
+
+/*
+** The client is whoever connected to us.  Only when that is a proxy we
+** trust is it the one the proxy says it forwards for.  X-Forwarded-For
+** lists the client first and then each proxy on the way.  Anyone can
+** write the start of that list, so read it from the end and stop at the
+** first address that is not a proxy of ours.
+*/
+static void forwarded_client(struct http_conn *hc)
+{
+	const char *list = hc->forwarded;
+	const char *end = list + strlen(list);
+	unsigned char addr[16];
+	int family;
+
+	if (!trusted_proxies || !addr_bytes(hc->client.address, &family, addr))
+		return;
+
+	while (end > list && is_trusted(family, addr)) {
+		const char *start = end, *tok;
+		char buf[80];
+		size_t len;
+
+		while (start > list && start[-1] != ',')
+			start--;
+
+		tok = start + strspn(start, " \t");
+		len = strcspn(tok, ", \t");
+		if (len >= sizeof(buf))
+			break;
+		memcpy(buf, tok, len);
+		buf[len] = 0;
+
+		if (!addr_bytes(buf, &family, addr))
+			break;
+
+		strlcpy(hc->client.address, buf, sizeof(hc->client.address));
+		end = start > list ? start - 1 : list;
+	}
+}
+
 int httpd_parse_request(struct http_conn *hc)
 {
 	size_t len;
@@ -3273,42 +3404,21 @@ int httpd_parse_request(struct http_conn *hc)
 					hc->do_keep_alive = 10; /* Our intention, which might change later */
 				}
 			} else if (strncasecmp(buf, "X-Forwarded-For:", 16) == 0) {
-				sockaddr_t sa;
-				char *client;
-
-				/* Syntax: X-Forwarded-For: client[, proxy1, proxy2, ...] */
-				cp  = &buf[16];
+				/* A proxy may add a header of its own, they all make one list */
+				cp = &buf[16];
 				cp += strspn(cp, " \t");
-
-				client = cp;
-				cp  = strstr(cp, ", ");
-				if (cp) {
-					*cp = 0;
-					cp += 2;
-
-					/* Skip first entry if localhost, likely Squid proxy */
-					if (!strcmp(client, "127.0.0.1"))
-						client = cp;
-					/* Skip first entry if 'unknown', likely masquerading proxy */
-					if (!strcmp(client, "unknown"))
-						client = cp;
-				}
-
-				if (-1 == httpd_aton(client, &sa)) {
-					syslog(LOG_WARNING, "%.80s: invalid X-Forwarded-For: %s",
-					       httpd_client(hc), client);
+				len = strlen(hc->forwarded) + 2 + strlen(cp);
+				if (len > 5000) {
 					httpd_send_err(hc, 400, httpd_err400title, "",
 						       httpd_err400form, "X-Forwarded-For");
-
 					return -1;
 				}
-
-				strlcpy(hc->client.address, sa.address, sizeof(hc->client.address));
+				/* The buffer has room for the NUL after its length */
+				httpd_realloc_str(&hc->forwarded, &hc->maxforwarded, len);
+				if (hc->forwarded[0] != '\0')
+					strlcat(hc->forwarded, ", ", hc->maxforwarded + 1);
+				strlcat(hc->forwarded, cp, hc->maxforwarded + 1);
 			}
-			/*
-			 * Possibly add support for X-Real-IP: here?
-			 * http://distinctplace.com/infrastructure/2014/04/23/story-behind-x-forwarded-for-and-x-real-ip-headers/
-			 */
 #ifdef LOG_UNKNOWN_HEADERS
 			else if (strncasecmp(buf, "Accept-Charset:", 15)   == 0 ||
 				 strncasecmp(buf, "Accept-Language:", 16)  == 0 ||
@@ -3346,6 +3456,8 @@ int httpd_parse_request(struct http_conn *hc)
 #endif /* LOG_UNKNOWN_HEADERS */
 		}
 	}
+
+	forwarded_client(hc);
 
 	if (match(useragent_deny, hc->useragent)) {
 		syslog(LOG_INFO, "%s matches pattern, denied!", hc->useragent);
@@ -4314,6 +4426,8 @@ static char **make_envp(struct http_conn *hc)
 		envp[envn++] = build_env("HTTP_REFERER=%s", hc->referer);
 	if (hc->useragent[0] != '\0')
 		envp[envn++] = build_env("HTTP_USER_AGENT=%s", hc->useragent);
+	if (hc->forwarded[0] != '\0')
+		envp[envn++] = build_env("HTTP_X_FORWARDED_FOR=%s", hc->forwarded);
 	if (hc->accept[0] != '\0')
 		envp[envn++] = build_env("HTTP_ACCEPT=%s", hc->accept);
 	if (hc->accepte[0] != '\0')
@@ -5516,35 +5630,6 @@ char *httpd_ntoa(sockaddr_t *sa)
 #else
 	return inet_ntoa(sa->sin.sin_addr);
 #endif
-}
-
-/* If sa is NULL this function can be used to validate the address */
-int httpd_aton(char *address, sockaddr_t *sa)
-{
-	struct addrinfo *res = NULL;
-	struct addrinfo hints;
-	sockaddr_t local;
-	int rc;
-
-	if (!sa)
-		sa = &local;
-
-	memset(&hints, 0, sizeof(hints));
-	hints.ai_family   = PF_UNSPEC;
-	hints.ai_socktype = SOCK_STREAM;
-	hints.ai_flags    = AI_NUMERICHOST | AI_NUMERICSERV;
-
-	rc = getaddrinfo(address, NULL, &hints, &res);
-	if (rc != 0 || !res)
-		return -1;
-
-	memcpy(&sa->sa, res->ai_addr, sizeof(sa->sa));
-	freeaddrinfo(res);
-
-	/* Fill in sa->address, which should be same as address */
-	httpd_ntoa(sa);
-
-	return 0;
 }
 
 short httpd_port(sockaddr_t *sa)

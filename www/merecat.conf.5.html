@@ -211,6 +211,24 @@
       user-agents.
     <p class="Pp">The default is disabled, i.e. all user-agents are allowed.</p>
   </dd>
+  <dt id="trusted-proxy"><a class="permalink" href="#trusted-proxy"><code class="Cm">trusted-proxy
+    = {</code></a> &quot;<var class="Ar">ADDRESS[/LEN]</var>&quot;,
+    <var class="Ar">...</var> <code class="Cm">}</code></dt>
+  <dd>Proxies in front of Merecat, by address or network, IPv4 or IPv6. For
+      instance &quot;127.0.0.1&quot; or &quot;10.0.0.0/8&quot;.
+    <p class="Pp">The client of a request is the one that connected. This is the
+        address in the log, in <code class="Ev">REMOTE_ADDR</code> for CGI
+        programs, and what <span class="Pa">.htaccess</span> files go by. A
+        proxy in front of Merecat makes every client look like the proxy. When a
+        request comes from a proxy listed here, the client is instead read from
+        the <code class="Cm">X-Forwarded-For</code> header the proxy sent: the
+        last address in it that is not itself a listed proxy.</p>
+    <p class="Pp">Only list proxies you run yourself, and that add to this
+        header, since a listed proxy can name anyone as its client. From
+        everyone else the header is not used. CGI programs always get it as
+        <code class="Ev">HTTP_X_FORWARDED_FOR</code>.</p>
+    <p class="Pp">The default is empty, no proxy is trusted.</p>
+  </dd>
   <dt id="cgi"><a class="permalink" href="#cgi"><code class="Cm">cgi</code></a>
     &quot;<var class="Ar">PATTERN</var>&quot; <code class="Cm">{</code></dt>
   <dd>Wildcard pattern for CGI programs, for instance &quot;**.cgi&quot; or
@@ -529,13 +547,13 @@ HIGH:!aNULL:!kRSA:!PSK:!SRP:!MD5:!RC4:!DHE-RSA-CAMELLIA256-SHA:             \
             <div class="Bd-indent">
             <dl class="Bl-tag Bl-compact">
               <dt id="X-Forwarded-For"><a class="permalink" href="#X-Forwarded-For"><code class="Cm">X-Forwarded-For</code></a></dt>
-              <dd>Client IP address (or the value already in
-                  <code class="Cm">X-Forwarded-For</code> if the client is
-                  itself a proxy).</dd>
+              <dd>What the client sent in this header, if anything, followed by
+                  the address that connected to Merecat.</dd>
               <dt id="X-Real-IP"><a class="permalink" href="#X-Real-IP"><code class="Cm">X-Real-IP</code></a></dt>
-              <dd>Address of the peer that connected to Merecat. Unlike
+              <dd>Address of the client. Unlike
                   <code class="Cm">X-Forwarded-For</code>, a client cannot set
-                  it.</dd>
+                  it. See <code class="Cm">trusted-proxy</code> for when it is
+                  not the address that connected.</dd>
               <dt id="X-Forwarded-Proto"><a class="permalink" href="#X-Forwarded-Proto"><code class="Cm">X-Forwarded-Proto</code></a></dt>
               <dd>&quot;http&quot; or &quot;https&quot;, depending on whether
                   the client connected over a plain or TLS connection.</dd>

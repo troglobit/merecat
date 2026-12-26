@@ -794,7 +794,7 @@ static char *proxy_build_request(connecttab *c)
 	struct http_proxy *pr  = c->proxy_rule;
 	const char        *method = httpd_method_str(hc->method);
 	const char        *client = httpd_client(hc);
-	const char        *peer   = httpd_ntoa(&hc->client); /* Not X-Forwarded-For's word for it */
+	const char        *peer   = httpd_ntoa(&hc->client); /* We add ourselves to the list */
 	const char        *proto  = hc->hs->ctx ? "https" : "http";
 	const char        *url    = hc->encodedurl;
 	const char        *host   = pr->host;
@@ -839,7 +839,7 @@ static char *proxy_build_request(connecttab *c)
 		"%s %s HTTP/1.0\r\n"
 		"Host: %s\r\n"
 		"Connection: close\r\n"
-		"X-Forwarded-For: %s\r\n"
+		"X-Forwarded-For: %s%s%s\r\n"
 		"X-Real-IP: %s\r\n"
 		"X-Forwarded-Proto: %s\r\n"
 		"%s%s%s"   /* Accept */
@@ -854,7 +854,8 @@ static char *proxy_build_request(connecttab *c)
 		method,
 		url,
 		host,
-		client, peer, proto,
+		hc->forwarded, *hc->forwarded ? ", " : "", peer,
+		client, proto,
 		(hc->accept    && *hc->accept)    ? "Accept: "          : "",
 		(hc->accept    && *hc->accept)    ? hc->accept          : "",
 		(hc->accept    && *hc->accept)    ? "\r\n"              : "",

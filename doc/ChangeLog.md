@@ -41,8 +41,9 @@ compression using zlib.
   supported using bracketed literals, e.g. `http://[::1]:3000`; when a
   name has both A and AAAA records the IPv4 address is preferred.
   Forwarded requests include `X-Forwarded-For`, `X-Real-IP`, and
-  `X-Forwarded-Proto` headers.  `X-Real-IP` is always the address of
-  the peer, also when the client sent an `X-Forwarded-For`.  When the backend URL carries a path
+  `X-Forwarded-Proto` headers.  The address that connected is added
+  to the `X-Forwarded-For` the client sent, and `X-Real-IP` is never
+  what the client claims.  When the backend URL carries a path
   component, the matched URL prefix is stripped before forwarding
   (nginx-style path rewriting).  Up to 8 rules are supported per server
   block.  Closes #20
@@ -160,6 +161,11 @@ compression using zlib.
   setting `list-dotfiles = true` to enable
 - Server stats are no longer periodically sent to syslog, re-enable in
   `merecat.conf` if you need the `STATS_TIME` feature
+- New `trusted-proxy` setting, for running behind other proxies.  The
+  client in the log, in `REMOTE_ADDR`, and for `.htaccess` files is
+  then read from the `X-Forwarded-For` header of a listed proxy.  From
+  everyone else the header is not used, CGI programs get it as
+  `HTTP_X_FORWARDED_FOR`
 - New `merecat.conf` settings: `user-agent-deny` for blocking bad bots,
   `setenv` in the `cgi` section, and `compression-level` for gzip
 - Add `max-connections` to set the number of simultaneous client
@@ -293,8 +299,8 @@ compression using zlib.
   files being served, found by Coverity
 - Return 404 instead of 403 for `.htaccess` and `.htpasswd` probes,
   and for missing files, to not advertise what exists
-- Validate `X-Forwarded-For` before trusting it for logging, skip
-  `unknown` entries from masquerading proxies
+- Fix garbage client address in the log and in `REMOTE_ADDR` for
+  requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled
 - Fix `-t FILE` being rejected by the option parser
 - Fix dir listing of filenames with HTML entities, skip inaccessible

@@ -184,6 +184,31 @@ or
 to match multiple user-agents.
 .Pp
 The default is disabled, i.e. all user-agents are allowed.
+.It Cm trusted-proxy = { Qo Ar ADDRESS[/LEN] Qc , Ar ... Cm }
+Proxies in front of Merecat, by address or network, IPv4 or IPv6.  For
+instance
+.Qq 127.0.0.1
+or
+.Qq 10.0.0.0/8 .
+.Pp
+The client of a request is the one that connected.  This is the address
+in the log, in
+.Ev REMOTE_ADDR
+for CGI programs, and what
+.Pa .htaccess
+files go by.  A proxy in front of Merecat makes every client look like
+the proxy.  When a request comes from a proxy listed here, the client
+is instead read from the
+.Cm X-Forwarded-For
+header the proxy sent: the last address in it that is not itself a
+listed proxy.
+.Pp
+Only list proxies you run yourself, and that add to this header, since
+a listed proxy can name anyone as its client.  From everyone else the
+header is not used.  CGI programs always get it as
+.Ev HTTP_X_FORWARDED_FOR .
+.Pp
+The default is empty, no proxy is trusted.
 .It Cm cgi Qo Ar PATTERN Qc Cm {
 Wildcard pattern for CGI programs, for instance
 .Qq **.cgi
@@ -483,13 +508,14 @@ proxy-pass "/api/**" {
 The following headers are added to every forwarded request:
 .Bl -tag -compact -offset "" -width "X-Forwarded-Proto"
 .It Cm X-Forwarded-For
-Client IP address (or the value already in
-.Cm X-Forwarded-For
-if the client is itself a proxy).
+What the client sent in this header, if anything, followed by the
+address that connected to Merecat.
 .It Cm X-Real-IP
-Address of the peer that connected to Merecat.  Unlike
+Address of the client.  Unlike
 .Cm X-Forwarded-For ,
-a client cannot set it.
+a client cannot set it.  See
+.Cm trusted-proxy
+for when it is not the address that connected.
 .It Cm X-Forwarded-Proto
 .Qq http
 or

@@ -3,6 +3,8 @@ merecat (3.00~rc2) unstable; urgency=medium
   * New upstream release candidate.  Changes since 3.00~rc1:
     - Proxy: pass the response on as it arrives, so event streams (SSE)
       work, new stream-timeout setting, X-Real-IP is always the peer
+    - New trusted-proxy setting, for running behind other proxies,
+      X-Forwarded-For is passed to CGI as HTTP_X_FORWARDED_FOR
     - Keep-alive: idle connections are kept for five seconds, and a
       reply without a length closes the connection
     - New path setting in server sections, to serve the files of a
@@ -21,6 +23,7 @@ merecat (3.00~rc2) unstable; urgency=medium
     - .htaccess, .htpasswd, and ~user/public_html are enabled by default
   * Notable fixes:
     - Fix several memory safety issues in request handling
+    - Fix garbage client address for requests with X-Forwarded-For
     - Fix HSTS header ending up in the body of OPTIONS replies
     - Reject an encoded NUL in the request path, and a Host header
       without a host name

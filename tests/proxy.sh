@@ -68,8 +68,11 @@ curl -s http://localhost:8086/proxy/hello | grep '"path".*"/proxy/hello"'
 echo "Pass 2/22"
 curl -s http://127.0.0.1:8086/proxy/test | grep '"x-forwarded-for".*"127.0.0.1"'
 curl -s http://127.0.0.1:8086/proxy/test | grep '"x-real-ip".*"127.0.0.1"'
-# A client can claim to be forwarded for someone, X-Real-IP is still its own
-curl -s -H 'X-Forwarded-For: 192.0.2.1' http://127.0.0.1:8086/proxy/test | grep '"x-real-ip".*"127.0.0.1"'
+# A client can claim to be forwarded for someone, X-Real-IP is still its
+# own and its address is added to the list
+resp=$(curl -s -H 'X-Forwarded-For: 192.0.2.1' http://127.0.0.1:8086/proxy/test)
+echo "$resp" | grep '"x-real-ip".*"127.0.0.1"'
+echo "$resp" | grep '"x-forwarded-for": "192.0.2.1, 127.0.0.1"'
 
 # Pass 3/22: path prefix stripped when backend URL carries a path component
 #   GET /v2proxy/hello -> GET /v2/hello forwarded to backend
