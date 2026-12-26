@@ -58,6 +58,9 @@ int httpd_ssl_pending(struct http_conn *hc);
 /* Close a HTTP/HTTPS connection */
 void httpd_ssl_close(struct http_conn *hc);
 
+/* Leave the connection to a child process, say nothing more on it */
+void httpd_ssl_abandon(struct http_conn *hc);
+
 /* Reads SSL error log and sends to syslog */
 void httpd_ssl_log_errors(void);
 
@@ -75,6 +78,7 @@ ssize_t httpd_ssl_writev (struct http_conn *hc, struct iovec *iov, int num);
 #define httpd_ssl_want_write(hc)       0
 #define httpd_ssl_pending(hc)          0
 #define httpd_ssl_close(hc)
+#define httpd_ssl_abandon(hc)
 
 #define httpd_ssl_log_errors()
 

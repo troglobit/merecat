@@ -491,6 +491,15 @@ void httpd_ssl_close(struct http_conn *hc)
 	hc->ssl = NULL;
 }
 
+/* The connection is someone else's to end, a child of ours that
+ * writes the response.  Anything from us would only get in its way.
+ */
+void httpd_ssl_abandon(struct http_conn *hc)
+{
+	if (hc->ssl)
+		SSL_set_quiet_shutdown(hc->ssl, 1);
+}
+
 static int ssl_error_cb(const char *str, size_t len, void *data)
 {
 	size_t sz;

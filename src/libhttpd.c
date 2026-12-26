@@ -190,7 +190,7 @@ static char **make_envp(struct http_conn *hc);
 static char **make_argp(struct http_conn *hc);
 static void cgi_interpose_input(struct http_conn *hc, int wfd);
 static void post_post_garbage_hack(struct http_conn *hc);
-static void cgi_interpose_output(struct http_conn *hc, int rfd);
+static void cgi_interpose_output(struct http_conn *hc, int rfd, int parse);
 static void cgi_child(struct http_conn *hc);
 static int cgi(struct http_conn *hc);
 static void make_log_entry(struct http_conn *hc);
@@ -4669,7 +4669,7 @@ static void cgi_normalize_newline(char **headers, size_t *headers_len, size_t *h
 ** and check for the special ones before writing the status.  Then we write
 ** out the saved headers and proceed to echo the rest of the response.
 */
-static void cgi_interpose_output(struct http_conn *hc, int rfd)
+static void cgi_interpose_output(struct http_conn *hc, int rfd, int parse)
 {
 	ssize_t r;
 	char buf[1024];
@@ -4689,7 +4689,8 @@ static void cgi_interpose_output(struct http_conn *hc, int rfd)
 	headers_size = 0;
 	httpd_realloc_str(&headers, &headers_size, 500);
 	headers_len = 0;
-	for (;;) {
+	headers[0] = '\0';
+	while (parse) {
 		r = file_read(rfd, buf, sizeof(buf));
 		if (r <= 0) {
 			br = &(headers[headers_len]);
@@ -4703,6 +4704,9 @@ static void cgi_interpose_output(struct http_conn *hc, int rfd)
 		if ((br = strstr(headers, "\r\n\r\n")) || (br = strstr(headers, "\n\n")))
 			break;
 	}
+
+	if (!parse)
+		goto echo;
 
 	/* If there were no headers, bail. */
 	if (headers[0] == '\0') {
@@ -4782,6 +4786,7 @@ static void cgi_interpose_output(struct http_conn *hc, int rfd)
 	/* Write the saved headers. */
 	httpd_write(hc, headers, headers_len);
 
+echo:
 	/* Echo the rest of the output. */
 	for (;;) {
 		r = file_read(rfd, buf, sizeof(buf));
@@ -4793,6 +4798,7 @@ static void cgi_interpose_output(struct http_conn *hc, int rfd)
 	}
 
 	free(headers);
+	httpd_ssl_close(hc);
 	shutdown(hc->conn_fd, SHUT_WR);
 }
 
@@ -4800,7 +4806,7 @@ static void cgi_interpose_output(struct http_conn *hc, int rfd)
 /* CGI child process. */
 static void cgi_child(struct http_conn *hc)
 {
-	int r;
+	int r, parse;
 	char **argp;
 	char **envp;
 	char *binary;
@@ -4871,15 +4877,21 @@ static void cgi_child(struct http_conn *hc)
 			(void)close(p[0]);
 		}
 	} else {
-		/* Otherwise, the request socket is stdin. */
-		if (hc->conn_fd != STDIN_FILENO)
-			dup2(hc->conn_fd, STDIN_FILENO);
+		/* Otherwise there is nothing to read. */
+		int fd = open("/dev/null", O_RDONLY);
+
+		if (fd != STDIN_FILENO) {
+			dup2(fd, STDIN_FILENO);
+			(void)close(fd);
+		}
 	}
 
 	/* Set up stdout/stderr.  If we're doing CGI header parsing,
-	** we need an output interposer too.
+	** we need an output interposer too.  Also when the program
+	** does that itself, if what it writes is to be encrypted.
 	*/
-	if (strncmp(argp[0], "nph-", 4) != 0 && hc->mime_flag) {
+	parse = strncmp(argp[0], "nph-", 4) != 0 && hc->mime_flag;
+	if (parse || hc->ssl) {
 		int p[2];
 
 		if (pipe(p) < 0) {
@@ -4899,7 +4911,7 @@ static void cgi_child(struct http_conn *hc)
 			/* Interposer process. */
 			sub_process = 1;
 			(void)close(p[1]);
-			cgi_interpose_output(hc, p[0]);
+			cgi_interpose_output(hc, p[0], parse);
 			exit(0);
 		}
 		/* Need to schedule a kill for process r; but in the main process! */
@@ -5064,6 +5076,9 @@ static int cgi(struct http_conn *hc)
 		exit(1);
 	}
 #endif
+
+	/* The child writes the response, and says when it is done */
+	httpd_ssl_abandon(hc);
 
 	hc->status = 200;
 	hc->bytes_sent = CGI_BYTECOUNT;

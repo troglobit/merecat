@@ -299,6 +299,10 @@ compression using zlib.
   files being served, found by Coverity
 - Return 404 instead of 403 for `.htaccess` and `.htpasswd` probes,
   and for missing files, to not advertise what exists
+- Fix CGI, PHP, and SSI over HTTPS, the client got an empty reply.
+  Also, the output of `nph-` CGI programs is now encrypted, and a CGI
+  program that reads its input on a request without a body gets end of
+  file instead of waiting for the client
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled
