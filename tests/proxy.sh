@@ -74,6 +74,26 @@ resp=$(curl -s -H 'X-Forwarded-For: 192.0.2.1' http://127.0.0.1:8086/proxy/test)
 echo "$resp" | grep '"x-real-ip".*"127.0.0.1"'
 echo "$resp" | grep '"x-forwarded-for": "192.0.2.1, 127.0.0.1"'
 
+# What a backend may read as a way out of its path is not sent to it
+for path in '/v2proxy/../other' '/v2proxy/%2e%2e/other' '/v2proxy/.%2E/other' \
+            '/proxy/..%2fother' '/proxy/x/..' '/proxy/..\other'; do
+    code=$(curl -s -o /dev/null -w '%{http_code}' --path-as-is "http://localhost:8086$path")
+    test "$code" = "400"
+done
+curl -s --path-as-is 'http://localhost:8086/proxy/a..b/..c/d..?x=/../y' | grep '"path": "/proxy/a..b/..c/d..?x=/../y"'
+
+# The access and password files that go for a file go for a backend
+mkdir -p srv/proxy
+echo 'deny from 127.0.0.1' > srv/proxy/.htaccess
+test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8086/proxy/x)" = "403"
+test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8086/proxy/sub/dir/x)" = "403"
+rm srv/proxy/.htaccess
+../src/htpasswd -bc srv/proxy/.htpasswd proxyuser proxypass
+test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8086/proxy/x)" = "401"
+test "$(curl -s -o /dev/null -w '%{http_code}' -u proxyuser:proxypass http://127.0.0.1:8086/proxy/x)" = "200"
+test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8086/v2proxy/x)" = "200"
+rm -r srv/proxy
+
 # Pass 3/22: path prefix stripped when backend URL carries a path component
 #   GET /v2proxy/hello -> GET /v2/hello forwarded to backend
 echo "Pass 3/22"

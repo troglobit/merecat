@@ -3122,6 +3122,70 @@ static void forwarded_client(struct http_conn *hc)
 	}
 }
 
+/*
+** What goes to a backend is behind the same access and password files
+** as a file with that path would be, from the directory nearest to it
+** that exists and up.  Returns -1 when the reply is a refusal, already
+** made, and also for a path the backend may read as another, one with
+** a .. in it, however it is written.
+*/
+int httpd_proxy_access(struct http_conn *hc)
+{
+	const char *cp = hc->encodedurl;
+	struct stat st;
+	char *dir, *ptr;
+	int dots = 0, other = 0, rc = 0;
+
+	for (;;) {
+		int c = (unsigned char)*cp++;
+
+		if (c == '?')
+			c = 0;
+		if (c == '%' && isxdigit((unsigned char)cp[0]) && isxdigit((unsigned char)cp[1])) {
+			c = hexit(cp[0]) * 16 + hexit(cp[1]);
+			cp += 2;
+		}
+
+		if (c == '/' || c == '\\' || c == 0) {
+			if (dots == 2 && !other) {
+				httpd_send_err(hc, 400, httpd_err400title, "", httpd_err400form, "11");
+				return -1;
+			}
+			if (c == 0)
+				break;
+			dots = other = 0;
+		} else if (c == '.') {
+			dots++;
+		} else {
+			other = 1;
+		}
+	}
+
+	dir = strdup(hc->expnfilename[0] ? hc->expnfilename : ".");
+	if (!dir) {
+		httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
+		return -1;
+	}
+	if (stat(dir, &st) || !S_ISDIR(st.st_mode)) {
+		ptr = strrchr(dir, '/');
+		if (ptr)
+			*ptr = 0;
+		else
+			strcpy(dir, ".");
+	}
+
+#ifdef ACCESS_FILE
+	rc = access_check(hc, dir);
+#endif
+#ifdef AUTH_FILE
+	if (rc != -1)
+		rc = auth_check(hc, dir);
+#endif
+	free(dir);
+
+	return rc == -1 ? -1 : 0;
+}
+
 int httpd_parse_request(struct http_conn *hc)
 {
 	size_t len;

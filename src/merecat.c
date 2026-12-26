@@ -1689,6 +1689,11 @@ again:
 		struct http_proxy *pr = httpd_proxy_match(hc);
 
 		if (pr) {
+			if (httpd_proxy_access(hc)) {
+				finish_connection(c, tv);
+				return;
+			}
+
 			c->proxy_rule = pr;
 
 			/* Buffer the full request body before connecting */

@@ -423,6 +423,9 @@ extern char *httpd_method_str(int method);
 /* Reallocate a string. */
 extern void httpd_realloc_str(char **str, size_t *curr_len, size_t new_len);
 
+/* Access and password files, and the path, of a request for a backend */
+extern int httpd_proxy_access(struct http_conn *hc);
+
 /* Reallocate the read buffer of a parsed request. */
 extern void httpd_realloc_read_buf(struct http_conn *hc, size_t new_len);
 

@@ -559,6 +559,14 @@ HIGH:!aNULL:!kRSA:!PSK:!SRP:!MD5:!RC4:!DHE-RSA-CAMELLIA256-SHA:             \
                   the client connected over a plain or TLS connection.</dd>
             </dl>
             </div>
+            <p class="Pp">A request for a backend is checked against
+                <span class="Pa">.htaccess</span> and
+                <span class="Pa">.htpasswd</span> files like a request for a
+                file with the same path, starting in the directory nearest to
+                that path which exists in the web server root. With
+                <code class="Cm">global-passwd</code>, the files in the web
+                server root go for every backend too. A path with &quot;..&quot;
+                in it is not forwarded.</p>
             <p class="Pp">When the backend <code class="Cm">URL</code> includes
                 a path component, the matched URL prefix is stripped before
                 forwarding and replaced with the backend path. For example,

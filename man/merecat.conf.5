@@ -523,6 +523,18 @@ or
 depending on whether the client connected over a plain or TLS connection.
 .El
 .Pp
+A request for a backend is checked against
+.Pa .htaccess
+and
+.Pa .htpasswd
+files like a request for a file with the same path, starting in the
+directory nearest to that path which exists in the web server root.
+With
+.Cm global-passwd ,
+the files in the web server root go for every backend too.  A path with
+.Qq ..
+in it is not forwarded.
+.Pp
 When the backend
 .Cm URL
 includes a path component, the matched URL prefix is stripped before

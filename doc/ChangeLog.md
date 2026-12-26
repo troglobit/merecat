@@ -335,6 +335,11 @@ compression using zlib.
   followed, to files that a request for them would not be given
 - Fix crash on a request for `~user/` when the `public_html` of that
   user is a link that leads back to itself
+- Proxy: apply `.htaccess` and `.htpasswd` files to requests for a
+  backend, like for a file with the same path.  Before, they were
+  forwarded unchecked, also with `global-passwd`
+- Proxy: do not forward a path with `..` in it, the backend could read
+  it as a path outside of the one it was given
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled
