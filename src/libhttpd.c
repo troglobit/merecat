@@ -2018,19 +2018,27 @@ static void send_dirredirect(struct http_conn *hc)
 	static char *header;
 	static size_t maxlocation = 0, maxheader = 0;
 	static char headstr[] = "Location: ";
+	char *url = hc->encodedurl;
+
+	/* More than one slash first is the name of a host, to a browser,
+	** and it reads a backslash as one.  This is a path on our host.
+	*/
+	while (url[1] == '/' || url[1] == '\\')
+		url++;
+	*url = '/';
 
 	if (hc->query[0] != '\0') {
 		char *cp;
 
-		cp = strchr(hc->encodedurl, '?');
+		cp = strchr(url, '?');
 		if (cp)	/* should always find it */
 			*cp = '\0';
 
-		httpd_realloc_str(&location, &maxlocation, strlen(hc->encodedurl) + 2 + strlen(hc->query));
-		snprintf(location, maxlocation, "%s/?%s", hc->encodedurl, hc->query);
+		httpd_realloc_str(&location, &maxlocation, strlen(url) + 2 + strlen(hc->query));
+		snprintf(location, maxlocation, "%s/?%s", url, hc->query);
 	} else {
-		httpd_realloc_str(&location, &maxlocation, strlen(hc->encodedurl) + 1);
-		snprintf(location, maxlocation, "%s/", hc->encodedurl);
+		httpd_realloc_str(&location, &maxlocation, strlen(url) + 1);
+		snprintf(location, maxlocation, "%s/", url);
 	}
 
 	httpd_realloc_str(&header, &maxheader, sizeof(headstr) + strlen(location));

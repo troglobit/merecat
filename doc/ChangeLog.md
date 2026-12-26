@@ -329,6 +329,8 @@ compression using zlib.
   its length
 - Fix error replies to `HEAD` requests coming with the error page.  On
   a kept connection the page was in the way of the next reply
+- Fix the redirect for a directory without its trailing slash, a path
+  with more than one leading slash made it a redirect to another host
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled
