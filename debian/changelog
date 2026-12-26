@@ -14,6 +14,8 @@ merecat (3.00~rc2) unstable; urgency=medium
       options for SHA-256, bcrypt, verify, delete, and batch mode
     - SSI: new directives set, printenv, if, elif, else, and endif,
       variables in tag values, and an encoding tag for echo
+    - SSI: new exec directive, disabled by default, see allow-exec in
+      merecat.conf(5), and include virtual of CGI programs
     - SSI: cgi-bin/ssi only runs when started by the server for an
       .shtml page, not as /cgi-bin/ssi/path/to/doc.html
     - .htaccess, .htpasswd, and ~user/public_html are enabled by default

@@ -92,6 +92,10 @@
     cgi-path = &quot;cgi-bin/ssi&quot;    # default, web server root is used
 }</pre>
 </div>
+<p class="Pp">The same section has settings for the <code class="Cm">exec</code>
+    directive, which is disabled by default, how deep
+    <code class="Cm">include</code> can nest, and the default error message,
+    time, and size formats.</p>
 <p class="Pp">The program only runs when the server starts it for such a page.
     The traditional <code class="Nm">thttpd</code> way, calling it as a CGI with
     the document to parse as the path after
@@ -114,10 +118,12 @@
 
 </pre>
 </div>
-<a class="permalink" href="#Note:"><i class="Em" id="Note:">Note:</i></a> the
-  lack of space between the initial HTML comment start and the #command. This is
-  explicitly stated in the standard and strictly enforced by all web servers
-  implementing SSI.
+The value of a tag is in double quotes, or in single quotes when it has double
+  quotes in it.
+<p class="Pp" id="Note:"><a class="permalink" href="#Note:"><i class="Em">Note:</i></a>
+    the lack of space between the initial HTML comment start and the #command.
+    This is explicitly stated in the standard and strictly enforced by all web
+    servers implementing SSI.</p>
 <p class="Pp">The value of a tag can use variables, written as
     <code class="Cm">$NAME</code> or <code class="Cm">${NAME}</code>, with
     <code class="Cm">include</code>, <code class="Cm">fsize</code>,
@@ -130,8 +136,10 @@
   tags:</p>
 <dl class="Bl-tag">
   <dt id="config"><a class="permalink" href="#config"><code class="Cm">config</code></a></dt>
-  <dd>The config directive controls various aspects of the file parsing. There
-      are three valid tags:
+  <dd>The config directive controls various aspects of the file parsing, for the
+      rest of the page. The defaults can be changed in
+      <a class="Xr" href="merecat.conf.5.html">merecat.conf(5)</a>. There are
+      three valid tags:
     <dl class="Bl-tag">
       <dt id="timefmt"><a class="permalink" href="#timefmt"><code class="Cm">timefmt</code></a></dt>
       <dd>gives the server a new format to use when providing dates. This is a
@@ -152,26 +160,76 @@
   <dd>Inserts the text of another document into the parsed document. The
       inserted file is parsed recursively, so it can contain server-side-include
       directives too. A file cannot include itself, not by way of another file
-      either, and files can be nested 8 levels deep. This command accepts two
-      tags:
+      either. Counting the page, files can be nested 8 levels deep, unless
+      <code class="Cm">max-depth</code> in
+      <a class="Xr" href="merecat.conf.5.html">merecat.conf(5)</a> says
+      otherwise. This command accepts two tags:
     <dl class="Bl-tag">
       <dt id="virtual"><a class="permalink" href="#virtual"><code class="Cm">virtual</code></a></dt>
       <dd>Gives a virtual path to a document on the server. A path starting with
           a slash is relative to the web root, with virtual hosts that of the
-          virtual host. Other paths are relative to the current directory.</dd>
+          virtual host. Other paths are relative to the current directory.
+        <p class="Pp">When the path is that of a CGI program, one the server
+            runs when a client asks for it, the program is run and what it
+            prints is inserted without its headers. It gets the request of the
+            page as a GET without a body, and a query string of its own if the
+            path has one, as in &quot;/cgi-bin/hits?page=start&quot;. This needs
+            CGI to be enabled in the server, and the program to match the CGI
+            pattern and be world executable. It does not need the
+            <code class="Cm">allow-exec</code> setting, the client could run the
+            program anyway. PHP scripts cannot be included.</p>
+      </dd>
       <dt id="file"><a class="permalink" href="#file"><code class="Cm">file</code></a></dt>
       <dd>Gives a pathname relative to the current directory. Absolute paths
           cannot be used.</dd>
     </dl>
     <p class="Pp">Neither tag can use ../ in its value, files outside of the web
         root cannot be included. The same goes for files the server would not
-        send to the client: files that are not world readable, CGI and PHP
-        scripts, and with <code class="Cm">check-symlinks</code> enabled,
-        symbolic links out of the server directory. A file protected by an
-        <span class="Pa">.htaccess</span> or <span class="Pa">.htpasswd</span>
-        file can only be included by a page protected by the same file. All this
-        applies also to <code class="Cm">fsize</code> and
-        <code class="Cm">flastmod</code>.</p>
+        send to the client: files that are not world readable, the source of CGI
+        and PHP scripts, and with <code class="Cm">check-symlinks</code>
+        enabled, symbolic links out of the server directory. A file protected by
+        an <span class="Pa">.htaccess</span> or
+        <span class="Pa">.htpasswd</span> file can only be included by a page
+        protected by the same file. All this applies also to
+        <code class="Cm">fsize</code> and <code class="Cm">flastmod</code>.</p>
+  </dd>
+  <dt id="exec"><a class="permalink" href="#exec"><code class="Cm">exec</code></a></dt>
+  <dd>Runs a program and inserts what it prints. This is disabled by default,
+      enable it with <code class="Cm">allow-exec</code> in
+      <a class="Xr" href="merecat.conf.5.html">merecat.conf(5)</a>. Anyone who
+      can write a page can then run commands as the user of the server. For that
+      reason it is never enabled for pages in the home directories of users,
+      <span class="Pa">~user/public_html</span>, which also cannot include CGI
+      programs. Only pages run it, files that match the pattern of the SSI
+      module. In any other file a page includes it is an error, such a file may
+      hold text from people who should not run commands. Variables set in such a
+      file are not passed on to a command either, nor is a time format it has
+      set used for the dates. This command accepts two tags:
+    <dl class="Bl-tag">
+      <dt id="cmd"><a class="permalink" href="#cmd"><code class="Cm">cmd</code></a></dt>
+      <dd>A command line for <span class="Pa">/bin/sh</span>, run in the
+          directory of the file. Variables in it are not replaced before it is
+          run. All variables, also those a page has <code class="Cm">set</code>,
+          are in the environment of the command for the shell to replace, which
+          keeps what a client sent from being read as a command. The shell does
+          split a variable that is not quoted into words, and expands wildcards
+          in it, so a client could add arguments and file names to the command.
+          Always put double quotes around a variable that holds what a client
+          sent, with single quotes around the value of the tag:
+        <div class="Bd Pp Bd-indent Li">
+        <pre>&lt;!--#exec cmd='grep -c -e &quot;$QUERY_STRING_UNESCAPED&quot; log.txt' --&gt;</pre>
+        </div>
+        <p class="Pp">The same goes for a variable with a value from a file the
+            page has included, when others can write to that file. Do not hand
+            such a value to <code class="Cm">eval</code>, or to a second shell.
+            In a chroot the command needs <span class="Pa">/bin/sh</span> and
+            what it runs to be in the chroot.</p>
+      </dd>
+      <dt id="cgi"><a class="permalink" href="#cgi"><code class="Cm">cgi</code></a></dt>
+      <dd>A CGI program, with the same path and rules as the
+          <code class="Cm">virtual</code> tag of
+          <code class="Cm">include</code>.</dd>
+    </dl>
   </dd>
   <dt id="echo"><a class="permalink" href="#echo"><code class="Cm">echo</code></a></dt>
   <dd>Prints the value of a variable. Any dates are printed subject to the
@@ -325,13 +383,17 @@
 </section>
 <section class="Sh">
 <h1 class="Sh" id="BUGS"><a class="permalink" href="#BUGS">BUGS</a></h1>
-<p class="Pp">The <code class="Cm">exec</code> directive is not supported, on
-    purpose.</p>
+<p class="Pp">The value of a tag cannot have both kinds of quotes in it, there
+    is no way to escape a quote.</p>
+<p class="Pp">A program started by <code class="Cm">exec</code> or
+    <code class="Cm">include</code> is stopped with the page when the server
+    gives up on it, after the time limit for CGI programs. It gets two seconds
+    to stop when asked, and is then killed.</p>
 </section>
 </div>
 <table class="foot">
   <tr>
-    <td class="foot-date">December 25, 2026</td>
+    <td class="foot-date">December 26, 2026</td>
     <td class="foot-os">merecat (3.00)</td>
   </tr>
 </table>

@@ -56,9 +56,7 @@ cat > srv/ssi/access.shtml <<'SHTML'
 locked:<!--#include file="locked/file.html" -->
 htaccess:<!--#include file="locked/.htaccess" -->
 private:<!--#include file="private.html" -->
-script:<!--#include virtual="/cgi-bin/printenv" -->
-slashes:<!--#include virtual="/cgi-bin//printenv" -->
-dot:<!--#include virtual="/./cgi-bin/printenv" -->
+script:<!--#include file="hello.cgi" -->
 fsize:<!--#fsize file="locked/file.html" -->
 flastmod:<!--#flastmod file="private.html" -->
 size:<!--#fsize file="part.html" -->
@@ -106,6 +104,25 @@ stray:<!--#endif -->
 open:<!--#if expr="x" -->to the end
 SHTML
 echo '<!--#set var="mine" value="<1>" --><!--#printenv -->' > srv/ssi/printenv.shtml
+
+# ssi: programs, which only the virtual tag of include runs here
+cat > srv/ssi/hello.cgi <<'CGI'
+#!/bin/sh
+echo "Content-Type: text/plain"
+echo "X-Header: not-for-the-page"
+echo
+echo "hello $QUERY_STRING $SCRIPT_NAME $REQUEST_METHOD"
+CGI
+chmod 755 srv/ssi/hello.cgi
+cp srv/ssi/hello.cgi srv/ssi/noexec.cgi
+chmod 644 srv/ssi/noexec.cgi
+cat > srv/ssi/cgi.shtml <<'SHTML'
+cgi:<!--#include virtual="hello.cgi?name=World" -->
+root:<!--#include virtual="/cgi-bin//printenv" -->
+noexec:<!--#include virtual="noexec.cgi" -->
+cmd:<!--#exec cmd="echo ran; echo ran > exec-ran.txt" -->
+execcgi:<!--#exec cgi="hello.cgi" -->
+SHTML
 
 # ssi: what the client sent, echoed back
 cat > srv/ssi/echo.shtml <<'SHTML'

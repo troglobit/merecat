@@ -298,6 +298,32 @@ exec /usr/lib/git-core/git-http-backend</pre>
       <dd>This setting can be used to silence &#x201C;[an error occurred while
           processing the directive]&#x201D;, shown when an error occurrs during
           SSI processing. Default disabled (false).</dd>
+      <dt id="allow-exec"><a class="permalink" href="#allow-exec"><code class="Cm">allow-exec
+        =</code></a> <var class="Ar">&lt;true</var> |
+        <var class="Ar">false&gt;</var></dt>
+      <dd>Enable the <code class="Cm">exec</code> directive, which lets a page
+          run any command as the user of the server. Default disabled (false).
+          It is never enabled for pages in the home directories of users.</dd>
+      <dt id="max-depth"><a class="permalink" href="#max-depth"><code class="Cm">max-depth
+        =</code></a> <var class="Ar">1..16</var></dt>
+      <dd>How deep <code class="Cm">include</code> can nest, counting the page
+          itself. Default 8.</dd>
+      <dt id="errmsg"><a class="permalink" href="#errmsg"><code class="Cm">errmsg
+        =</code></a> &quot;<var class="Ar">MESSAGE</var>&quot;</dt>
+      <dd>The message shown in the page when a directive fails, unless
+          <code class="Cm">silent</code> is set.</dd>
+      <dt id="timefmt"><a class="permalink" href="#timefmt"><code class="Cm">timefmt
+        =</code></a> &quot;<var class="Ar">FORMAT</var>&quot;</dt>
+      <dd>The default format of dates, a
+          <a class="Xr" href="strftime.3.html">strftime(3)</a> string. Default
+          &quot;%a %b %e %T %Z %Y&quot;.</dd>
+      <dt id="sizefmt"><a class="permalink" href="#sizefmt"><code class="Cm">sizefmt
+        =</code></a> &quot;<var class="Ar">&lt;bytes</var> |
+        <var class="Ar">abbrev&gt;</var>&quot;</dt>
+      <dd>The default format of file sizes. Default &quot;bytes&quot;.
+        <p class="Pp">A page can change the last three for itself with the
+            <code class="Cm">config</code> directive.</p>
+      </dd>
     </dl>
     </div>
   </dd>

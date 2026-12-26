@@ -142,6 +142,15 @@ compression using zlib.
   - New `encoding` tag for `echo`: `entity` (default), `url`, or `none`
   - `echo` prints `(none)` for a variable that is not set, instead of
     the error message
+  - New `exec` directive, with `cmd` and `cgi` tags.  It is disabled by
+    default, enable with `allow-exec = true` in the `ssi` section of
+    `merecat.conf`.  Never enabled for pages in `~user/public_html`,
+    or in included files that do not match the `ssi` pattern
+  - The value of a tag can be in single quotes
+  - `include virtual` of a CGI program runs it and inserts its output
+  - New `ssi` settings in `merecat.conf`: `max-depth` for how deep
+    `include` can nest, and `errmsg`, `timefmt`, and `sizefmt` for the
+    defaults of the `config` directive
   - `cgi-bin/ssi` only runs when the server starts it for a page that
     matches the `ssi` pattern.  The thttpd way of calling it as a CGI,
     `/cgi-bin/ssi/path/to/doc.html`, is no longer supported.  It let a

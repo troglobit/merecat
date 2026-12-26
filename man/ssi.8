@@ -25,7 +25,7 @@
 .\" CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 .\" ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 .\" THE POSSIBILITY OF SUCH DAMAGE.
-.Dd Dec 25, 2026
+.Dd Dec 26, 2026
 .Dt SSI 8 SMM
 .Os "merecat (3.00)"
 .Sh NAME
@@ -47,6 +47,12 @@ ssi "**.shtml" {
 }
 .Ed
 .Pp
+The same section has settings for the
+.Cm exec
+directive, which is disabled by default, how deep
+.Cm include
+can nest, and the default error message, time, and size formats.
+.Pp
 The program only runs when the server starts it for such a page.  The
 traditional
 .Nm thttpd
@@ -67,6 +73,9 @@ unparsed.  Each directive has the following format:
     <!--#command tag1="value1" tag2="value2" -->
 
 .Ed
+The value of a tag is in double quotes, or in single quotes when it has
+double quotes in it.
+.Pp
 .Em Note:
 the lack of space between the initial HTML comment start and the
 #command.  This is explicitly stated in the standard and strictly
@@ -91,7 +100,9 @@ Each command takes different arguments, most only accept one tag at a
 time.  Here is a breakdown of the commands and their associated tags:
 .Bl -tag -width Ds
 .It Cm config
-The config directive controls various aspects of the file parsing.
+The config directive controls various aspects of the file parsing, for
+the rest of the page.  The defaults can be changed in
+.Xr merecat.conf 5 .
 There are three valid tags:
 .Bl -tag -width Ds
 .It Cm timefmt
@@ -112,13 +123,28 @@ overrides the default;
 Inserts the text of another document into the parsed document.  The
 inserted file is parsed recursively, so it can contain
 server-side-include directives too.  A file cannot include itself, not
-by way of another file either, and files can be nested 8 levels deep.
-This command accepts two tags:
+by way of another file either.  Counting the page, files can be nested
+8 levels deep, unless
+.Cm max-depth
+in
+.Xr merecat.conf 5
+says otherwise.  This command accepts two tags:
 .Bl -tag -width Ds
 .It Cm virtual
 Gives a virtual path to a document on the server.  A path starting with
 a slash is relative to the web root, with virtual hosts that of the
 virtual host.  Other paths are relative to the current directory.
+.Pp
+When the path is that of a CGI program, one the server runs when a
+client asks for it, the program is run and what it prints is inserted
+without its headers.  It gets the request of the page as a GET without
+a body, and a query string of its own if the path has one, as in
+.Qq /cgi-bin/hits?page=start .
+This needs CGI to be enabled in the server, and the program to match
+the CGI pattern and be world executable.  It does not need the
+.Cm allow-exec
+setting, the client could run the program anyway.  PHP scripts cannot
+be included.
 .It Cm file
 Gives a pathname relative to the current directory.  Absolute paths
 cannot be used.
@@ -126,8 +152,8 @@ cannot be used.
 .Pp
 Neither tag can use ../ in its value, files outside of the web root
 cannot be included.  The same goes for files the server would not send
-to the client: files that are not world readable, CGI and PHP scripts,
-and with
+to the client: files that are not world readable, the source of CGI and
+PHP scripts, and with
 .Cm check-symlinks
 enabled, symbolic links out of the server directory.  A file protected
 by an
@@ -139,6 +165,51 @@ this applies also to
 .Cm fsize
 and
 .Cm flastmod .
+.It Cm exec
+Runs a program and inserts what it prints.  This is disabled by
+default, enable it with
+.Cm allow-exec
+in
+.Xr merecat.conf 5 .
+Anyone who can write a page can then run commands as the user of the
+server.  For that reason it is never enabled for pages in the home
+directories of users,
+.Pa ~user/public_html ,
+which also cannot include CGI programs.  Only pages run it, files that
+match the pattern of the SSI module.  In any other file a page includes
+it is an error, such a file may hold text from people who should not
+run commands.  Variables set in such a file are not passed on to a
+command either, nor is a time format it has set used for the dates.  This command accepts two tags:
+.Bl -tag -width Ds
+.It Cm cmd
+A command line for
+.Pa /bin/sh ,
+run in the directory of the file.  Variables in it are not replaced
+before it is run.  All variables, also those a page has
+.Cm set ,
+are in the environment of the command for the shell to replace, which
+keeps what a client sent from being read as a command.  The shell does
+split a variable that is not quoted into words, and expands wildcards
+in it, so a client could add arguments and file names to the command.
+Always put double quotes around a variable that holds what a client
+sent, with single quotes around the value of the tag:
+.Bd -literal -offset indent
+<!--#exec cmd='grep -c -e "$QUERY_STRING_UNESCAPED" log.txt' -->
+.Ed
+.Pp
+The same goes for a variable with a value from a file the page has
+included, when others can write to that file.  Do not hand such a
+value to
+.Cm eval ,
+or to a second shell.  In a chroot the command needs
+.Pa /bin/sh
+and what it runs to be in the chroot.
+.It Cm cgi
+A CGI program, with the same path and rules as the
+.Cm virtual
+tag of
+.Cm include .
+.El
 .It Cm echo
 Prints the value of a variable.  Any dates are printed subject to the
 currently configured timefmt.  A variable that is not set is printed as
@@ -302,6 +373,13 @@ for
 .Cm .shtml
 pages.
 .Sh BUGS
-The
+The value of a tag cannot have both kinds of quotes in it, there is no
+way to escape a quote.
+.Pp
+A program started by
 .Cm exec
-directive is not supported, on purpose.
+or
+.Cm include
+is stopped with the page when the server gives up on it, after the time
+limit for CGI programs.  It gets two seconds to stop when asked, and is
+then killed.

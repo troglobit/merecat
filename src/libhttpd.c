@@ -4254,8 +4254,24 @@ static char **make_envp(struct http_conn *hc)
 		if (hc->tildemapped)
 			envp[envn++] = build_env("SSI_HOME=%s", hc->altdir);
 
+		/* The pages of users never run programs */
+		if (ssi_exec && !hc->tildemapped) {
+			envp[envn++] = build_env("SSI_EXEC=%s", "true");
+			envp[envn++] = build_env("SSI_PATTERN=%s", hc->hs->ssi_pattern);
+		}
+		if (hc->hs->cgi_enabled && !hc->tildemapped)
+			envp[envn++] = build_env("SSI_CGI=%s", "true");
+
+		snprintf(buf, sizeof(buf), "%d", ssi_depth);
+		envp[envn++] = build_env("SSI_MAX_DEPTH=%s", buf);
+		if (ssi_timefmt)
+			envp[envn++] = build_env("SSI_TIMEFMT=%s", ssi_timefmt);
+		if (ssi_sizefmt)
+			envp[envn++] = build_env("SSI_SIZEFMT=%s", ssi_sizefmt);
 		if (ssi_silent)
 			envp[envn++] = build_env("SILENT_ERRORS=%s", "true");
+		else if (ssi_errmsg)
+			envp[envn++] = build_env("SSI_ERRMSG=%s", ssi_errmsg);
 	}
 
 	envp[envn++] = build_env("SCRIPT_NAME=/%s", strcmp(hc->origfilename, ".") == 0 ? "" : hc->origfilename);

@@ -263,6 +263,32 @@ for more information.
 This setting can be used to silence “[an error occurred while processing
 the directive]”, shown when an error occurrs during SSI processing.
 Default disabled (false).
+.It Cm allow-exec = Ar <true | false>
+Enable the
+.Cm exec
+directive, which lets a page run any command as the user of the server.
+Default disabled (false).  It is never enabled for pages in the home
+directories of users.
+.It Cm max-depth = Ar 1..16
+How deep
+.Cm include
+can nest, counting the page itself.  Default 8.
+.It Cm errmsg = Qq Ar MESSAGE
+The message shown in the page when a directive fails, unless
+.Cm silent
+is set.
+.It Cm timefmt = Qq Ar FORMAT
+The default format of dates, a
+.Xr strftime 3
+string.  Default
+.Qq %a %b %e %T %Z %Y .
+.It Cm sizefmt = Qq Ar <bytes | abbrev>
+The default format of file sizes.  Default
+.Qq bytes .
+.Pp
+A page can change the last three for itself with the
+.Cm config
+directive.
 .El
 .It Cm }
 .It Cm ssl Cm {
