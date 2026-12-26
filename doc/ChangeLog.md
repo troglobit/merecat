@@ -331,6 +331,8 @@ compression using zlib.
   a kept connection the page was in the way of the next reply
 - Fix the redirect for a directory without its trailing slash, a path
   with more than one leading slash made it a redirect to another host
+- Fix a link named like the pre-compressed `.gz` of a file being
+  followed, to files that a request for them would not be given
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

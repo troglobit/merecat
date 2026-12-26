@@ -5213,8 +5213,12 @@ static char *mod_headers(struct http_conn *hc)
 	fn = malloc(len);
 	snprintf(fn, len, "%s.gz", hc->expnfilename);
 
-	/* is there a .gz file */
-	if (!open_file(fn, &st, &fd) && fd >= 0) {
+	/* Is there a .gz file?  It is sent on the merits of the original,
+	** so it has to be a file of its own, right next to it.  A link
+	** may lead anywhere, to what no request for it would be given.
+	*/
+	fd = open(fn, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
+	if (fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode)) {
 		/* Is it world-readable or world-executable? and newer than original */
 		if (st.st_mode & (S_IROTH | S_IXOTH) && st.st_mtime >= hc->sb.st_mtime)
 			serve_dotgz = 1;
