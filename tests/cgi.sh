@@ -70,6 +70,11 @@ data = talk(b"GET /index.html HTTP/1.1\r\nHost: x\r\nConnection: keep-alive\r\n"
             b"Content-Length: %d\r\n\r\n" % len(body), body)
 assert b"Connection: close" in data and b"CGI printenv" not in data, data
 
+# Nor is what follows a request we refuse, there is no telling where it ends
+data = talk(b"HEAD /index.html HTTP/1.1\r\nHost: x\r\nConnection: keep-alive\r\n"
+            b"Transfer-Encoding: chunked\r\n\r\n", body)
+assert b" 400 " in data and b"Connection: close" in data and b"CGI printenv" not in data, data
+
 # A reply to a POST gets to its end, also when the client is slow to
 # send the body and slow to read
 s = socket.create_connection(("127.0.0.1", 8086))

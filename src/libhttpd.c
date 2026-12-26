@@ -1373,6 +1373,10 @@ static void defang(char *str, char *dfstr, int dfsize)
 
 void httpd_send_err(struct http_conn *hc, int status, char *title, const char *extraheads, char *form, char *arg)
 {
+	/* Where a request we cannot make sense of ends, we cannot tell */
+	if (status == 400)
+		hc->do_keep_alive = 0;
+
 #ifdef ERR_DIR
 	char filename[1000];
 
