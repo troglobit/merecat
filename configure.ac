@@ -50,7 +50,7 @@ AC_REPLACE_FUNCS([strlcpy strlcat tempfile])
 AC_CONFIG_LIBOBJ_DIR([lib])
 
 # Checks for library functions actually conditioned on in the source.
-AC_CHECK_FUNCS([accept4 arc4random_buf atoll backtrace clock_gettime daemon epoll_create1 getentropy hstrerror kqueue poll select sendfile setlogin setsid waitpid])
+AC_CHECK_FUNCS([accept4 arc4random_buf atoll backtrace clock_gettime close_range daemon epoll_create1 getentropy hstrerror kqueue poll select sendfile setlogin setsid waitpid])
 
 # Check for command line options
 AC_ARG_ENABLE(builtin-icons,

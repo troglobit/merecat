@@ -319,6 +319,9 @@ compression using zlib.
 - Fix the server waiting for a client that does not read a proxied
   reply.  As long as that client kept its connection, nobody else was
   served
+- Fix the processes between a CGI program and its client never going
+  away when the client stops sending, or reading.  They also kept the
+  connections of other clients open
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

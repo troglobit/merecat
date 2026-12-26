@@ -4504,6 +4504,38 @@ static char **make_argp(struct http_conn *hc)
 ** directly is that we have already read part of the data into our
 ** buffer.
 */
+/* Nobody waits for the children that sit between a CGI program and its
+** client, so they must not wait forever themselves.  Called before each
+** read and write, a client or program that is silent for this long is
+** the end of them.
+*/
+static void interpose_timeout(int secs)
+{
+	signal(SIGALRM, SIG_DFL);
+	alarm(secs);
+}
+
+/* A forked child has every descriptor of the server, the connections
+** of other clients too, and those stay open for as long as the child
+** lives.  Keep only the one to our client.
+*/
+static void close_others(int keep)
+{
+	int fd, max;
+
+	/* The descriptor of syslog is one of them, it opens again when needed */
+	closelog();
+#ifdef HAVE_CLOSE_RANGE
+	if (!close_range(keep + 1, ~0U, 0) && (keep <= 3 || !close_range(3, keep - 1, 0)))
+		return;
+#endif
+	max = sysconf(_SC_OPEN_MAX);
+	for (fd = 3; fd < max; fd++) {
+		if (fd != keep)
+			(void)close(fd);
+	}
+}
+
 static void cgi_interpose_input(struct http_conn *hc, int wfd)
 {
 	size_t c;
@@ -4518,6 +4550,7 @@ static void cgi_interpose_input(struct http_conn *hc, int wfd)
 	}
 
 	while (c < hc->contentlength) {
+		interpose_timeout(IDLE_READ_TIMELIMIT);
 		r = httpd_read(hc, buf, MIN(sizeof(buf), hc->contentlength - c));
 		if (r < 0 && (errno == EINTR || errno == EAGAIN)) {
 			sleep(1);
@@ -4652,6 +4685,7 @@ static void cgi_interpose_output(struct http_conn *hc, int rfd, int parse)
 	httpd_realloc_str(&headers, &headers_size, 500);
 	headers_len = 0;
 	headers[0] = '\0';
+	interpose_timeout(IDLE_SEND_TIMELIMIT);
 	while (parse) {
 		r = file_read(rfd, buf, sizeof(buf));
 		if (r <= 0) {
@@ -4751,6 +4785,7 @@ static void cgi_interpose_output(struct http_conn *hc, int rfd, int parse)
 echo:
 	/* Echo the rest of the output. */
 	for (;;) {
+		interpose_timeout(IDLE_SEND_TIMELIMIT);
 		r = file_read(rfd, buf, sizeof(buf));
 		if (r <= 0)
 			break;
@@ -4796,6 +4831,8 @@ static void cgi_child(struct http_conn *hc)
 		** chances.  Shouldn't happen though.
 		*/
 	}
+
+	close_others(hc->conn_fd);
 
 	/* Make the environment vector. */
 	envp = make_envp(hc);
