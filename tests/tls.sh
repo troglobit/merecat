@@ -67,3 +67,30 @@ curl -sk --max-time 10 $URL/cgi-bin/nph-raw.cgi | grep '^nph-ran$'
 if curl -sk --tls-max 1.2 $URL/index.html >/dev/null; then
     curl -sk --tls-max 1.2 --max-time 10 $URL/cgi-bin/echo.cgi | grep '^method=GET'
 fi
+
+# A file that gets shorter while it is sent ends that reply, not the
+# server.  What is sent encrypted is read from memory, where the part
+# of the file that is gone cannot be read at all.
+head -c 40000000 /dev/zero > tls/shrinks.bin
+python3 - <<'PY'
+import os, socket, ssl
+ctx = ssl.create_default_context()
+ctx.check_hostname = False
+ctx.verify_mode = ssl.CERT_NONE
+s = ctx.wrap_socket(socket.create_connection(("127.0.0.1", 8091)))
+s.sendall(b"GET /shrinks.bin HTTP/1.0\r\n\r\n")
+got = len(s.recv(65536))
+os.truncate("tls/shrinks.bin", 0)
+s.settimeout(10)
+try:
+    while True:
+        more = s.recv(65536)
+        if not more:
+            break
+        got += len(more)
+except (socket.timeout, OSError):
+    pass
+assert got < 40000000, got
+PY
+curl -sk --max-time 5 $URL/index.html | grep '^tls-index$'
+grep 'file changed while sending' tls.err

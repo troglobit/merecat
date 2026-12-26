@@ -340,6 +340,8 @@ compression using zlib.
   forwarded unchecked, also with `global-passwd`
 - Proxy: do not forward a path with `..` in it, the backend could read
   it as a path outside of the one it was given
+- Fix the server hanging, at full CPU, when a file got shorter while
+  it was being sent over HTTPS or deflated
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

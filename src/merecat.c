@@ -37,6 +37,7 @@
 #include <grp.h>
 #endif
 #include <stdio.h>
+#include <setjmp.h>
 #include <signal.h>
 
 #define SYSLOG_NAMES
@@ -217,6 +218,10 @@ int stats_simultaneous;
 static struct srv srvtab[2];
 
 static volatile int got_hup, got_bus, got_usr1, watchdog_flag;
+
+/* Where to go when a file we are sending is no longer all there */
+static sigjmp_buf bus_env;
+static volatile sig_atomic_t bus_armed;
 
 /* External functions */
 extern int pidfile(const char *basename);
@@ -2247,10 +2252,39 @@ static void handle_chld(int signo)
 }
 
 
+/*
+** A file can get shorter while we send it from memory, when someone
+** truncates it.  Reading the part that is gone is a SIGBUS.  Close the
+** connection, the client can tell from the length it was promised.
+*/
+static void handle_send_file(connecttab *c, struct timeval *tv)
+{
+	if (sigsetjmp(bus_env, 1)) {
+		bus_armed = 0;
+		syslog(LOG_ERR, "%.80s file changed while sending %s",
+		       httpd_client(c->hc), c->hc->encodedurl);
+
+		/* Nothing more can be said on a connection cut off mid-write */
+		httpd_ssl_abandon(c->hc);
+		c->hc->do_keep_alive = 0;
+		c->hc->should_linger = 0;
+		clear_connection(c, tv);
+		return;
+	}
+
+	bus_armed = 1;
+	handle_send(c, tv);
+	bus_armed = 0;
+}
+
 /* SIGBUS is a workaround for Linux 2.4.x / NFS */
 static void handle_bus(int sig)
 {
 	const int oerrno = errno;
+
+	/* Returning would only run into the missing page again */
+	if (bus_armed)
+		siglongjmp(bus_env, 1);
 
 	/* Just set a flag that we got the signal. */
 	got_bus = 1;
@@ -2938,7 +2972,7 @@ int main(int argc, char **argv)
 					break;
 
 				case CNST_SENDING:
-					handle_send(ct, &tv);
+					handle_send_file(ct, &tv);
 					break;
 
 				case CNST_LINGERING:
