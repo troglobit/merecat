@@ -19,7 +19,6 @@ merecat_SOURCES     = base64.c		base64.h	\
 		      fdwatch.c		fdwatch.h	\
 		      file.c		file.h		\
 		      libhttpd.c	libhttpd.h	\
-		      md5.c 		md5.h		\
 		      merecat.c		merecat.h	\
 		      mmc.c 		mmc.h		\
 		      pidfile.c		stack.c		\

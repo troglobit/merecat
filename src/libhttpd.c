@@ -84,7 +84,6 @@ extern FILE *tempfile(void);
 #include "libhttpd.h"
 #include "htfile.h"
 #include "match.h"
-#include "md5.h"
 #include "merecat.h"
 #include "mmc.h"
 #include "ssl.h"
