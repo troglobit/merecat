@@ -30,6 +30,15 @@ test "$(code -X POST -H 'Content-Length: 5x' $URL/cgi-bin/body.cgi)" = "400"
 test "$(code -H 'Content-Length: 5' -H 'Content-Length: 6' -d 'hello' $URL/cgi-bin/body.cgi)" = "400"
 test "$(code -H 'Transfer-Encoding: chunked' -d 'hello' $URL/cgi-bin/body.cgi)" = "400"
 
+cat > srv/cgi-bin/big.cgi <<'CGI'
+#!/bin/sh
+echo "Content-Type: application/octet-stream"
+echo
+cat > /dev/null
+head -c 20000000 /dev/zero
+CGI
+chmod 755 srv/cgi-bin/big.cgi
+
 python3 - <<'PY'
 import socket, time
 
@@ -60,6 +69,23 @@ body = b"GET /cgi-bin/printenv HTTP/1.1\r\nHost: x\r\n\r\n"
 data = talk(b"GET /index.html HTTP/1.1\r\nHost: x\r\nConnection: keep-alive\r\n"
             b"Content-Length: %d\r\n\r\n" % len(body), body)
 assert b"Connection: close" in data and b"CGI printenv" not in data, data
+
+# A reply to a POST gets to its end, also when the client is slow to
+# send the body and slow to read
+s = socket.create_connection(("127.0.0.1", 8086))
+s.sendall(b"POST /cgi-bin/big.cgi HTTP/1.0\r\nContent-Length: 5\r\n\r\n")
+time.sleep(1)
+s.sendall(b"hello")
+time.sleep(5)
+s.settimeout(20)
+got = 0
+while True:
+    more = s.recv(1 << 20)
+    if not more:
+        break
+    got += len(more)
+s.close()
+assert got > 20000000, got
 
 # A client that never sends the body it promised has a child of ours
 # waiting for it.  That child must not keep the connections of others.

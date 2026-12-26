@@ -38,6 +38,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <pwd.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -4679,6 +4680,8 @@ static void cgi_interpose_input(struct http_conn *hc, int wfd)
 		if (r <= 0)
 			return;
 
+		/* The program reads when it likes, it has a time limit of its own */
+		alarm(0);
 		if (file_write(wfd, buf, r) != r)
 			return;
 		c += r;
@@ -4699,11 +4702,16 @@ static void post_post_garbage_hack(struct http_conn *hc)
 {
 	char buf[2];
 
-	/* If we are in a sub-process, turn on no-delay mode in case we
-	** previously cleared it.
+	/* A sub-process reads only what is there already.  It must not
+	** make the socket non-blocking to find out, the process that
+	** writes the reply has the same socket.
 	*/
-	if (sub_process)
-		(void)httpd_set_ndelay(hc->conn_fd);
+	if (sub_process) {
+		struct pollfd pfd = { .fd = hc->conn_fd, .events = POLLIN };
+
+		if (poll(&pfd, 1, 0) <= 0)
+			return;
+	}
 
 	/* And read up to 2 bytes. */
 	(void)httpd_read(hc, buf, sizeof(buf));
@@ -4824,10 +4832,8 @@ static void cgi_interpose_output(struct http_conn *hc, int rfd, int parse)
 		goto echo;
 
 	/* If there were no headers, bail. */
-	if (headers[0] == '\0') {
-		free(headers);
-		return;
-	}
+	if (headers[0] == '\0')
+		goto done;
 
 	/* Figure out the status.  Look for a Status: or Location: header;
 	** else if there's an HTTP header line, get it from there; else
@@ -4913,6 +4919,7 @@ echo:
 			break;
 	}
 
+done:
 	free(headers);
 	httpd_ssl_close(hc);
 	shutdown(hc->conn_fd, SHUT_WR);
@@ -4995,12 +5002,21 @@ static void cgi_child(struct http_conn *hc)
 			(void)close(p[0]);
 		}
 	} else {
-		/* Otherwise there is nothing to read. */
-		int fd = open("/dev/null", O_RDONLY);
+		/* Otherwise there is nothing to read.  A pipe that nobody
+		** writes to says so also where there is no /dev/null.
+		*/
+		int p[2];
 
-		if (fd != STDIN_FILENO) {
-			dup2(fd, STDIN_FILENO);
-			(void)close(fd);
+		if (pipe(p) < 0) {
+			syslog(LOG_ERR, "pipe: %s", strerror(errno));
+			httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
+			httpd_send_response(hc);
+			exit(1);
+		}
+		(void)close(p[1]);
+		if (p[0] != STDIN_FILENO) {
+			dup2(p[0], STDIN_FILENO);
+			(void)close(p[0]);
 		}
 	}
 
@@ -5111,9 +5127,20 @@ static void cgi_child(struct http_conn *hc)
 	execve(binary, argp, envp);
 
 	/* Something went wrong, in a chroot() we may not get this syslog() msg. */
-	syslog(LOG_ERR, "execve %s(%s): %s", binary, hc->expnfilename, strerror(errno));
-	httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
-	httpd_send_response(hc);
+	r = errno;
+	if (parse || hc->ssl) {
+		/* The reply is for the other end of stdout to send, it
+		** may be encrypted.  Our stderr leads there too, and
+		** the log message is not for the client.
+		*/
+		dprintf(STDOUT_FILENO, "%s 500 %s\r\nContent-Type: text/plain\r\n\r\n500 %s\r\n",
+			parse ? "Status:" : "HTTP/1.0", err500title, err500title);
+		dup2(STDIN_FILENO, STDERR_FILENO);
+	} else {
+		httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
+		httpd_send_response(hc);
+	}
+	syslog(LOG_ERR, "execve %s(%s): %s", binary, hc->expnfilename, strerror(r));
 	exit(1);
 }
 

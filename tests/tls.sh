@@ -68,6 +68,21 @@ if curl -sk --tls-max 1.2 $URL/index.html >/dev/null; then
     curl -sk --tls-max 1.2 --max-time 10 $URL/cgi-bin/echo.cgi | grep '^method=GET'
 fi
 
+# A program that cannot be run, and one that says nothing, still end
+# the reply in a way the client can make sense of
+printf '#!/no/such/interpreter\n' > tls/cgi-bin/broken.cgi
+printf '#!/bin/sh\n'              > tls/cgi-bin/silent.cgi
+chmod 755 tls/cgi-bin/broken.cgi tls/cgi-bin/silent.cgi
+test "$(curl -sk --max-time 10 -o /dev/null -w '%{http_code}' $URL/cgi-bin/broken.cgi)" = "500"
+rc=0
+curl -sk --max-time 10 $URL/cgi-bin/silent.cgi || rc=$?
+test "$rc" = "52"			# empty, not cut off
+
+# A long directory listing arrives whole
+mkdir -p tls/many
+(cd tls/many && seq 1 20000 | sed 's/^/a-file-with-a-rather-long-name-/' | xargs touch)
+curl -sk --max-time 30 $URL/many/ | tail -c 20 | grep '</html>'
+
 # A file that gets shorter while it is sent ends that reply, not the
 # server.  What is sent encrypted is read from memory, where the part
 # of the file that is gone cannot be read at all.
