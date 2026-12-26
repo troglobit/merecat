@@ -75,7 +75,6 @@ ssize_t file_write(int fd, void *buf, size_t len)
 					sleep(1);
 					continue;
 				}
-				continue;
 			}
 
 			return r;

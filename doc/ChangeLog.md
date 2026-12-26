@@ -316,6 +316,9 @@ compression using zlib.
   every reply.  A request for a large file kept all other clients
   waiting.  The `ETag` is now made from the size and time stamp of the
   file
+- Fix the server waiting for a client that does not read a proxied
+  reply.  As long as that client kept its connection, nobody else was
+  served
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

@@ -5715,7 +5715,10 @@ ssize_t httpd_read(struct http_conn *hc, void *buf, size_t len)
 }
 
 
-/* Write the requested buffer completely, accounting for interruptions. */
+/* In a sub-process, write the requested buffer completely.  The main
+** process never waits for a client, it writes what the socket takes
+** and the caller comes back with the rest when there is room again.
+*/
 ssize_t httpd_write(struct http_conn *hc, void *buf, size_t len)
 {
 	ssize_t rc;
@@ -5723,7 +5726,13 @@ ssize_t httpd_write(struct http_conn *hc, void *buf, size_t len)
 	if (hc->ssl)
 		return httpd_ssl_write(hc, buf, len);
 
-	rc = file_write(hc->conn_fd, buf, len);
+	if (sub_process) {
+		rc = file_write(hc->conn_fd, buf, len);
+	} else {
+		do {
+			rc = write(hc->conn_fd, buf, len);
+		} while (rc < 0 && errno == EINTR);
+	}
 	if (rc == -1)
 		hc->errmsg = strerror(errno);
 

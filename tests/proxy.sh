@@ -344,6 +344,21 @@ sha=$(head -c 12582912 /dev/zero | sha256sum | cut -d' ' -f1)
 got=$(curl -s --max-time 20 http://localhost:8097/stream/big | sha256sum | cut -d' ' -f1)
 test "$got" = "$sha"
 
+# A client that does not read what it asked for keeps nobody else waiting
+python3 - <<'PY' &
+import socket, time
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+s.connect(("127.0.0.1", 8097))
+s.sendall(b"GET /stream/big HTTP/1.1\r\nHost: x\r\n\r\n")
+time.sleep(8)
+PY
+STALL=$!
+sleep 2
+code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://localhost:8097/index.html || true)
+kill $STALL 2>/dev/null || true
+test "$code" = "200"
+
 # Pass 19/22: HEAD response has no body to wait for, despite its
 # Content-Length
 echo "Pass 19/22"
