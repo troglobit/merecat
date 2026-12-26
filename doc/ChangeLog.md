@@ -322,6 +322,11 @@ compression using zlib.
 - Fix the processes between a CGI program and its client never going
   away when the client stops sending, or reading.  They also kept the
   connections of other clients open
+- Fix the body of a request that is not for a CGI program or a proxy
+  being read as the next request on a kept connection.  A `Content-
+  Length` that is not a plain number, and any `Transfer-Encoding`, is
+  now a bad request, and a CGI program gets no more of the body than
+  its length
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

@@ -3117,6 +3117,7 @@ int httpd_parse_request(struct http_conn *hc)
 	char *eol;
 	char *cp;
 	char *pi;
+	int got_length = 0;
 
 	hc->checked_idx = 0;	/* reset */
 	method_str = bufgets(hc);
@@ -3352,8 +3353,28 @@ int httpd_parse_request(struct http_conn *hc)
 				cp += strspn(cp, " \t");
 				hc->contenttype = cp;
 			} else if (strncasecmp(buf, "Content-Length:", 15) == 0) {
+				unsigned long long val;
+				char *end;
+
+				/* A length we and the next in line may read differently is no length */
 				cp = &buf[15];
-				hc->contentlength = (size_t)atol(cp);
+				cp += strspn(cp, " \t");
+				errno = 0;
+				val = strtoull(cp, &end, 10);
+				end += strspn(end, " \t");
+				if (!isdigit((unsigned char)*cp) || *end || errno || val > SSIZE_MAX ||
+				    (got_length && val != hc->contentlength)) {
+					httpd_send_err(hc, 400, httpd_err400title, "",
+						       httpd_err400form, "Content-Length");
+					return -1;
+				}
+				hc->contentlength = val;
+				got_length = 1;
+			} else if (strncasecmp(buf, "Transfer-Encoding:", 18) == 0) {
+				/* Only a body with a length is understood here */
+				httpd_send_err(hc, 400, httpd_err400title, "",
+					       httpd_err400form, "Transfer-Encoding");
+				return -1;
 			} else if (strncasecmp(buf, "Authorization:", 14) == 0) {
 				cp = &buf[14];
 				cp += strspn(cp, " \t");
@@ -3420,6 +3441,12 @@ int httpd_parse_request(struct http_conn *hc)
 	}
 
 	forwarded_client(hc);
+
+	/* A body is read by a CGI or sent to a backend, if by anyone.  In
+	** either case not by us, so what follows it is not ours to answer.
+	*/
+	if (hc->contentlength > 0)
+		hc->do_keep_alive = 0;
 
 	if (match(useragent_deny, hc->useragent)) {
 		syslog(LOG_INFO, "%s matches pattern, denied!", hc->useragent);
@@ -4542,7 +4569,8 @@ static void cgi_interpose_input(struct http_conn *hc, int wfd)
 	ssize_t r;
 	char buf[1024];
 
-	c = hc->read_idx - hc->checked_idx;
+	/* What we have read already, but no more than the body */
+	c = MIN(hc->read_idx - hc->checked_idx, hc->contentlength);
 	if (c > 0) {
 		r = file_write(wfd, &(hc->read_buf[hc->checked_idx]), c);
 		if ((size_t)r != c)
