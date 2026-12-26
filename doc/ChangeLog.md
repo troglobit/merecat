@@ -287,6 +287,8 @@ compression using zlib.
   stdin could be reused for a socket
 - Report startup errors before daemonizing, e.g. invalid config or
   port already in use, instead of detaching first and dying silently
+- Refuse to start on an error in `merecat.conf`, instead of starting
+  with the settings read up to the error
 - Fix check/use race on `.htaccess` and `.htpasswd` files, and on the
   files being served, found by Coverity
 - Return 404 instead of 403 for `.htaccess` and `.htpasswd` probes,

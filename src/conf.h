@@ -79,7 +79,7 @@ void    conf_exit(void);
 
 int     conf_srv(struct srv *arr, size_t len);
 #else
-#define conf_init(foo)
+#define conf_init(foo) 0
 #define conf_exit()
 
 static inline int conf_srv(struct srv *arr, size_t len)

@@ -2567,7 +2567,8 @@ int main(int argc, char **argv)
 	setlogmask(LOG_UPTO(loglevel));
 
 	/* Read merecat.conf, if available */
-	conf_init(config);
+	if (conf_init(config))
+		exit(1);
 
 	/* Read zone info now, in case we chroot(). */
 	tzset();
