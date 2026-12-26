@@ -1859,6 +1859,19 @@ static void handle_ssl_accept(connecttab *c, struct timeval *tv)
 }
 
 
+/* The rest of the file we are sending is no longer there */
+static void file_gone(connecttab *c, struct timeval *tv)
+{
+	syslog(LOG_ERR, "%.80s file changed while sending %s",
+	       httpd_client(c->hc), c->hc->encodedurl);
+
+	/* Nothing more can be said on a connection cut off mid-write */
+	httpd_ssl_abandon(c->hc);
+	c->hc->do_keep_alive = 0;
+	c->hc->should_linger = 0;
+	clear_connection(c, tv);
+}
+
 static void handle_send(connecttab *c, struct timeval *tv)
 {
 	size_t max_bytes;
@@ -1889,6 +1902,11 @@ static void handle_send(connecttab *c, struct timeval *tv)
 # ifdef HAVE_SYS_SENDFILE_H
 				/* Linux: sendfile(out, in, &offset, count) */
 				sz = sendfile(hc->conn_fd, hc->file_fd, &offset, nbytes);
+				if (sz == 0 && nbytes > 0) {
+					/* End of a file that was longer when we began */
+					file_gone(c, tv);
+					return;
+				}
 # else
 				/* BSD: sendfile(in, out, offset, nbytes, hdtr, &sbytes, flags) */
 				{
@@ -2265,14 +2283,7 @@ static void handle_send_file(connecttab *c, struct timeval *tv)
 {
 	if (sigsetjmp(bus_env, 1)) {
 		bus_armed = 0;
-		syslog(LOG_ERR, "%.80s file changed while sending %s",
-		       httpd_client(c->hc), c->hc->encodedurl);
-
-		/* Nothing more can be said on a connection cut off mid-write */
-		httpd_ssl_abandon(c->hc);
-		c->hc->do_keep_alive = 0;
-		c->hc->should_linger = 0;
-		clear_connection(c, tv);
+		file_gone(c, tv);
 		return;
 	}
 

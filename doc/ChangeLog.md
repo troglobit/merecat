@@ -340,8 +340,8 @@ compression using zlib.
   forwarded unchecked, also with `global-passwd`
 - Proxy: do not forward a path with `..` in it, the backend could read
   it as a path outside of the one it was given
-- Fix the server hanging, at full CPU, when a file got shorter while
-  it was being sent over HTTPS or deflated
+- Fix the server hanging, at full CPU, or the reply never ending, when
+  a file got shorter while it was being sent
 - Fix throttling, each request on a kept connection was counted as one
   more sender sharing the limit, for good
 - Fix garbage client address in the log and in `REMOTE_ADDR` for

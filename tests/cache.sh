@@ -40,3 +40,20 @@ test "$(etag $URL/file.txt)" != "$tag"
 start=$(date +%s)
 curl -s -o /dev/null -r 0-0 $URL/huge.bin
 test $(($(date +%s) - start)) -lt 2
+
+# A file that gets shorter while it is sent ends that reply
+head -c 60000000 /dev/zero > cache/shrinks.bin
+python3 - <<'PY'
+import os, socket, time
+s = socket.create_connection(("127.0.0.1", 8093))
+s.sendall(b"GET /shrinks.bin HTTP/1.0\r\n\r\n")
+got = len(s.recv(65536))
+os.truncate("cache/shrinks.bin", 0)
+s.settimeout(10)
+while True:
+    more = s.recv(1 << 20)     # times out if the reply never ends
+    if not more:
+        break
+    got += len(more)
+assert got < 60000000, got
+PY
