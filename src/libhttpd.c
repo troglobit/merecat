@@ -1505,7 +1505,7 @@ static int access_check(struct http_conn *hc, char *dir)
 /* Returns -1 == unauthorized, 0 == no access file, 1 = authorized. */
 static int access_check2(struct http_conn *hc, char *dir)
 {
-	struct in_addr ipv4_addr, ipv4_mask = { 0xffffffff };
+	struct in_addr ipv4_addr, ipv4_mask;
 	FILE *fp;
 	int fd;
 	char line[500];
@@ -1542,9 +1542,14 @@ static int access_check2(struct http_conn *hc, char *dir)
 	while (fgets(line, sizeof(line), fp)) {
 		struct in_addr client_addr;
 
-		/* Nuke newline. */
+		/* Nuke newline.  A line without one is cut short, or goes
+		 * on, and what follows is then not a rule of its own.
+		 */
 		l = strlen(line);
-		if (line[l - 1] == '\n') line[l - 1] = '\0';
+		if (l > 0 && line[l - 1] == '\n')
+			line[--l] = '\0';
+		else if (l == 0 || !feof(fp))
+			goto err;
 
 		addr1 = strrchr(line, ' ');
 		addr2 = strrchr(line, '\t');
@@ -1565,6 +1570,7 @@ static int access_check2(struct http_conn *hc, char *dir)
 			return -1;
 		}
 
+		ipv4_mask.s_addr = 0xffffffff;
 		mask = strchr(++addr, '/');
 		if (mask) {
 			*mask++ = '\0';
@@ -1572,14 +1578,13 @@ static int access_check2(struct http_conn *hc, char *dir)
 				goto err;
 
 			if (!strchr(mask, '.')) {
-				long l = atol(mask);
+				char *end;
+				long bits = strtol(mask, &end, 10);
 
-				if ((l < 0) || (l > 32))
+				if (*end || bits < 0 || bits > 32)
 					goto err;
 
-				for (l = 32 - l; l > 0; --l)
-					ipv4_mask.s_addr ^= 1 << (l - 1);
-				ipv4_mask.s_addr = htonl(ipv4_mask.s_addr);
+				ipv4_mask.s_addr = bits ? htonl(0xffffffffu << (32 - bits)) : 0;
 			} else {
 				if (!inet_aton(mask, &ipv4_mask))
 					goto err;
@@ -1606,7 +1611,7 @@ static int access_check2(struct http_conn *hc, char *dir)
 			switch (line[0]) {
 			case 'd':
 			case 'D':
-				break;
+				goto denied;
 
 			case 'a':
 			case 'A':
@@ -1619,6 +1624,7 @@ static int access_check2(struct http_conn *hc, char *dir)
 		}
 	}
 
+denied:
 	httpd_send_err(hc, 403, err403title, "",
 		       ERROR_FORM(err403form, "The requested URL '%.80s' is protected by an address restriction."),
 		       hc->encodedurl);

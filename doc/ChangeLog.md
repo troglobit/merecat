@@ -303,6 +303,9 @@ compression using zlib.
   Also, the output of `nph-` CGI programs is now encrypted, and a CGI
   program that reads its input on a request without a body gets end of
   file instead of waiting for the client
+- Fix `.htaccess` rules: the first rule that matches now applies also
+  when it is a `deny`, a netmask no longer carries over to the next
+  rule, and a prefix length that is not a number is an error
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled
