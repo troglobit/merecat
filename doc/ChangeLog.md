@@ -333,6 +333,8 @@ compression using zlib.
   with more than one leading slash made it a redirect to another host
 - Fix a link named like the pre-compressed `.gz` of a file being
   followed, to files that a request for them would not be given
+- Fix crash on a request for `~user/` when the `public_html` of that
+  user is a link that leads back to itself
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

@@ -2208,7 +2208,7 @@ static int tilde_map_2(struct http_conn *hc)
 	}
 
 	alt = expand_symlinks(hc->altdir, &rest, 0, 1);
-	if (rest[0] != '\0')
+	if (!alt || rest[0] != '\0')
 		return 0;
 
 	httpd_realloc_str(&hc->altdir, &hc->maxaltdir, strlen(alt) + 1);
