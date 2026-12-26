@@ -641,6 +641,10 @@ static void clear_connection(connecttab *c, struct timeval *tv)
 			c->hc->file_address = NULL;
 		}
 
+		/* This request is no longer one of those sharing a throttle */
+		clear_throttles(c, tv);
+		c->numtnums = 0;
+
 		/* release httpd_conn auxiliary memory and any proxy state */
 		httpd_destroy_conn(c->hc);
 		proxy_release(c);

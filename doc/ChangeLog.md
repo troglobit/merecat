@@ -342,6 +342,8 @@ compression using zlib.
   it as a path outside of the one it was given
 - Fix the server hanging, at full CPU, when a file got shorter while
   it was being sent over HTTPS or deflated
+- Fix throttling, each request on a kept connection was counted as one
+  more sender sharing the limit, for good
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled
