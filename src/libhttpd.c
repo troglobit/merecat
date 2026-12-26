@@ -1716,16 +1716,13 @@ static int auth_check(struct http_conn *hc, char *dir)
 /* Returns -1 == unauthorized, 0 == no auth file, 1 = authorized. */
 static int auth_check2(struct http_conn *hc, char *dir)
 {
-	struct stat sb;
 	char authinfo[550];
 	char *authpass;
-	char *colon;
 	int l;
 	int fd;
 	FILE *fp;
 	char line[500];
 	char *cryp;
-	static time_t prevmtime;
 	char *crypt_result;
 
 	/* Construct auth filename. */
@@ -1738,10 +1735,6 @@ static int auth_check2(struct http_conn *hc, char *dir)
 		/* Nope, let the request go through. */
 		return 0;
 	if (fd < 0)
-		goto denied;
-
-	/* The mtime is used for the cached-credentials check below */
-	if (fstat(fd, &sb) < 0)
 		goto denied;
 
 	/* Does this request contain basic authorization info? */
@@ -1765,32 +1758,6 @@ static int auth_check2(struct http_conn *hc, char *dir)
 	}
 	*authpass++ = '\0';
 
-	/* If there are more fields, cut them off. */
-	colon = strchr(authpass, ':');
-	if (colon)
-		*colon = '\0';
-
-	/* See if we have a cached entry and can use it. */
-	if (hc->maxprevauthpath != 0 &&
-	    strcmp(hc->authpath, hc->prevauthpath) == 0 && sb.st_mtime == prevmtime && strcmp(authinfo, hc->prevuser) == 0) {
-		/* Yes.  Check against the cached encrypted password. */
-		close(fd);
-		crypt_result = crypt(authpass, hc->prevcryp);
-		if (!crypt_result)
-			return -1;
-
-		if (strcmp(crypt_result, hc->prevcryp) == 0) {
-			/* Ok! */
-			httpd_realloc_str(&hc->remoteuser, &hc->maxremoteuser, strlen(authinfo) + 1);
-			strcpy(hc->remoteuser, authinfo);
-			return 1;
-		}
-
-		/* No. */
-		send_authenticate(hc, dir);
-		return -1;
-	}
-
 	/* Open the password file for reading. */
 	fp = fdopen(fd, "r");
 	if (!fp)
@@ -1798,10 +1765,19 @@ static int auth_check2(struct http_conn *hc, char *dir)
 
 	/* Read it. */
 	while (fgets(line, sizeof(line), fp)) {
-		/* Nuke newline. */
+		/* Nuke newline.  A line without one goes on, and what
+		 * follows is not a user of its own.
+		 */
 		l = strlen(line);
-		if (line[l - 1] == '\n')
+		if (l > 0 && line[l - 1] == '\n') {
 			line[l - 1] = '\0';
+		} else if (!feof(fp)) {
+			int c;
+
+			while ((c = fgetc(fp)) != EOF && c != '\n')
+				;
+			continue;
+		}
 
 		/* Split into user and encrypted password. */
 		cryp = strchr(line, ':');
@@ -1816,25 +1792,10 @@ static int auth_check2(struct http_conn *hc, char *dir)
 
 			/* So is the password right? */
 			crypt_result = crypt(authpass, cryp);
-			if (!crypt_result)
-				return -1;
-
-			if (strcmp(crypt_result, cryp) == 0) {
+			if (crypt_result && strcmp(crypt_result, cryp) == 0) {
 				/* Ok! */
 				httpd_realloc_str(&hc->remoteuser, &hc->maxremoteuser, strlen(line) + 1);
 				strcpy(hc->remoteuser, line);
-
-				/* And cache this user's info for next time. */
-				prevmtime = sb.st_mtime;
-
-				httpd_realloc_str(&hc->prevauthpath, &hc->maxprevauthpath, strlen(hc->authpath) + 1);
-				strcpy(hc->prevauthpath, hc->authpath);
-
-				httpd_realloc_str(&hc->prevuser, &hc->maxprevuser, strlen(authinfo) + 1);
-				strcpy(hc->prevuser, authinfo);
-
-				httpd_realloc_str(&hc->prevcryp, &hc->maxprevcryp, strlen(cryp) + 1);
-				strcpy(hc->prevcryp, cryp);
 
 				return 1;
 			}
@@ -2649,9 +2610,6 @@ void httpd_destroy_conn(struct http_conn *hc)
 #endif
 #ifdef AUTH_FILE
 		free(hc->authpath);
-		free(hc->prevauthpath);
-		free(hc->prevuser);
-		free(hc->prevcryp);
 #endif
 		hc->initialized = 0;
 	}
@@ -2694,13 +2652,7 @@ void httpd_init_conn_mem(struct http_conn *hc)
 #endif
 #ifdef AUTH_FILE
 	hc->maxauthpath = 0;
-	hc->maxprevauthpath = 0;
-	hc->maxprevuser = 0;
-	hc->maxprevcryp = 0;
 	httpd_realloc_str(&hc->authpath, &hc->maxauthpath, 0);
-	httpd_realloc_str(&hc->prevauthpath, &hc->maxprevauthpath, 0);
-	httpd_realloc_str(&hc->prevuser, &hc->maxprevuser, 0);
-	httpd_realloc_str(&hc->prevcryp, &hc->maxprevcryp, 0);
 #endif
 
 	hc->initialized = 1;

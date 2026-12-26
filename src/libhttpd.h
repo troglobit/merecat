@@ -237,11 +237,8 @@ struct http_conn {
 	char *accesspath;
 #endif
 #ifdef AUTH_FILE
-	size_t maxauthpath, maxprevauthpath, maxprevuser, maxprevcryp;
+	size_t maxauthpath;
 	char *authpath;
-	char *prevauthpath;
-	char *prevuser;
-	char *prevcryp;
 #endif
 	size_t responselen;
 	time_t if_modified_since, range_if;

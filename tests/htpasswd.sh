@@ -63,3 +63,15 @@ fi
 $HTPASSWD -D srv/secret/.htpasswd user-5
 [ "$(code user-5:pass-5)" = 401 ]
 [ "$(code testuser:testpass)" = 200 ]
+
+# A password may have a colon in it, all of it counts
+$HTPASSWD -b srv/secret/.htpasswd colon 'pass:word'
+[ "$(code colon:pass:word)" = 200 ]
+[ "$(code colon:pass)"      = 401 ]
+[ "$(code testuser:testpass:more)" = 401 ]
+
+# The end of a long line is not a user
+hash=$(grep '^testuser:' srv/secret/.htpasswd | cut -d: -f2)
+printf '#%sghost2:%s\n' "$(head -c 498 /dev/zero | tr '\0' x)" "$hash" >> srv/secret/.htpasswd
+[ "$(code ghost2:testpass)"   = 401 ]
+[ "$(code testuser:testpass)" = 200 ]
