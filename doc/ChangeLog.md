@@ -310,6 +310,8 @@ compression using zlib.
   from the cache of the last login.  The cache is gone, the file is
   read for every request.  Also, a password may now have a colon in
   it, and the end of a very long line is no longer read as a user
+- Fix the shared `cgi-bin` and `icons` directories being accepted as
+  the name of a virtual host
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

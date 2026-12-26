@@ -2336,7 +2336,7 @@ static int vhost_map(struct http_conn *hc)
 	}
 	strcpy(cp2, hc->hostname);
 #else /* VHOST_DIRLEVELS */
-	httpd_realloc_str(&hc->hostdir, &hc->maxhostdir, strlen(hc->hostname) + 1);
+	httpd_realloc_str(&hc->hostdir, &hc->maxhostdir, strlen(hc->hostname) + 2);
 	strlcpy(hc->hostdir, hc->hostname, hc->maxhostdir);
 #endif /* VHOST_DIRLEVELS */
 
@@ -2350,6 +2350,17 @@ static int vhost_map(struct http_conn *hc)
 		syslog(LOG_ERR, "%.80s no virtual host directory for '%.80s'", httpd_client(hc), hc->hostname);
 		return 0;
 	}
+
+#ifndef VHOST_DIRLEVELS
+	/* What the hosts share is not a host, its files are not pages */
+	cp1 = hc->hostdir + strlen(hc->hostdir);
+	strlcat(hc->hostdir, "/", hc->maxhostdir);
+	if (is_vhost_shared(hc->hostdir)) {
+		syslog(LOG_ERR, "%.80s shared directory as virtual host '%.80s'", httpd_client(hc), hc->hostname);
+		return 0;
+	}
+	*cp1 = 0;
+#endif
 
 	return 1;
 }
