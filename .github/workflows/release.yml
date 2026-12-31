@@ -33,10 +33,9 @@ jobs:
           ./configure
       - name: Build release ...
         run: |
-          make release
+          make distcheck
           mkdir -p artifacts/
-          mv ../*.tar.* artifacts/
-          ls -lF artifacts/
+          mv *.tar.gz artifacts/
       - name: Upload tarball
         uses: actions/upload-artifact@v7
         with:

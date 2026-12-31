@@ -1,7 +1,7 @@
 AC_PREREQ([2.69])
 AC_INIT([Merecat httpd], [3.00-rc2], [https://github.com/troglobit/merecat/issues], [merecat])
 AC_CONFIG_AUX_DIR(aux)
-AM_INIT_AUTOMAKE([1.11 foreign dist-xz])
+AM_INIT_AUTOMAKE([1.11 foreign])
 AM_SILENT_RULES([yes])
 
 AC_CANONICAL_HOST
