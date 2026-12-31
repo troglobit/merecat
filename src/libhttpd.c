@@ -4665,12 +4665,6 @@ static char **make_argp(struct http_conn *hc)
 }
 
 
-/* This routine is used only for POST requests.  It reads the data
-** from the request and sends it to the child process.  The only reason
-** we need to do it this way instead of just letting the child read
-** directly is that we have already read part of the data into our
-** buffer.
-*/
 /* Nobody waits for the children that sit between a CGI program and its
 ** client, so they must not wait forever themselves.  Called before each
 ** read and write, a client or program that is silent for this long is
@@ -4703,6 +4697,12 @@ static void close_others(int keep)
 	}
 }
 
+/* This routine is used only for POST requests.  It reads the data
+** from the request and sends it to the child process.  The only reason
+** we need to do it this way instead of just letting the child read
+** directly is that we have already read part of the data into our
+** buffer.
+*/
 static void cgi_interpose_input(struct http_conn *hc, int wfd)
 {
 	size_t c;
@@ -4838,8 +4838,9 @@ static void cgi_normalize_newline(char **headers, size_t *headers_len, size_t *h
 ** be the very first line written out, we have to accumulate all the headers
 ** and check for the special ones before writing the status.  Then we write
 ** out the saved headers and proceed to echo the rest of the response.
+** Returns zero if the program wrote nothing at all.
 */
-static void cgi_interpose_output(struct http_conn *hc, int rfd, int parse)
+static int cgi_relay_headers(struct http_conn *hc, int rfd)
 {
 	ssize_t r;
 	char buf[1024];
@@ -4850,18 +4851,12 @@ static void cgi_interpose_output(struct http_conn *hc, int rfd, int parse)
 	char *title;
 	char *cp;
 
-	/* Make sure the connection is in blocking mode.  It should already
-	** be blocking, but we might as well be sure.
-	*/
-	(void)httpd_clear_ndelay(hc->conn_fd);
-
 	/* Slurp in all headers. */
 	headers_size = 0;
 	httpd_realloc_str(&headers, &headers_size, 500);
 	headers_len = 0;
 	headers[0] = '\0';
-	interpose_timeout(IDLE_SEND_TIMELIMIT);
-	while (parse) {
+	for (;;) {
 		r = file_read(rfd, buf, sizeof(buf));
 		if (r <= 0) {
 			br = &(headers[headers_len]);
@@ -4876,12 +4871,11 @@ static void cgi_interpose_output(struct http_conn *hc, int rfd, int parse)
 			break;
 	}
 
-	if (!parse)
-		goto echo;
-
 	/* If there were no headers, bail. */
-	if (headers[0] == '\0')
-		goto done;
+	if (headers[0] == '\0') {
+		free(headers);
+		return 0;
+	}
 
 	/* Figure out the status.  Look for a Status: or Location: header;
 	** else if there's an HTTP header line, get it from there; else
@@ -4954,21 +4948,38 @@ static void cgi_interpose_output(struct http_conn *hc, int rfd, int parse)
 
 	/* Write the saved headers. */
 	httpd_write(hc, headers, headers_len);
+	free(headers);
 
-echo:
-	/* Echo the rest of the output. */
-	for (;;) {
-		interpose_timeout(IDLE_SEND_TIMELIMIT);
-		r = file_read(rfd, buf, sizeof(buf));
-		if (r <= 0)
-			break;
+	return 1;
+}
 
-		if (httpd_write(hc, buf, r) != r)
-			break;
+/* What a CGI program writes goes through here on its way to the client
+** when it has headers for us to parse, or when it is to be encrypted.
+*/
+static void cgi_interpose_output(struct http_conn *hc, int rfd, int parse)
+{
+	ssize_t r;
+	char buf[1024];
+
+	/* Make sure the connection is in blocking mode.  It should already
+	** be blocking, but we might as well be sure.
+	*/
+	(void)httpd_clear_ndelay(hc->conn_fd);
+
+	interpose_timeout(IDLE_SEND_TIMELIMIT);
+	if (!parse || cgi_relay_headers(hc, rfd)) {
+		/* Echo the rest of the output. */
+		for (;;) {
+			interpose_timeout(IDLE_SEND_TIMELIMIT);
+			r = file_read(rfd, buf, sizeof(buf));
+			if (r <= 0)
+				break;
+
+			if (httpd_write(hc, buf, r) != r)
+				break;
+		}
 	}
 
-done:
-	free(headers);
 	httpd_ssl_close(hc);
 	shutdown(hc->conn_fd, SHUT_WR);
 }
@@ -4977,7 +4988,7 @@ done:
 /* CGI child process. */
 static void cgi_child(struct http_conn *hc)
 {
-	int r, parse;
+	int r, parse, p[2];
 	char **argp;
 	char **envp;
 	char *binary;
@@ -5016,18 +5027,17 @@ static void cgi_child(struct http_conn *hc)
 
 	/* Set up stdin.  For POSTs we may have to set up a pipe from an
 	** interposer process, depending on if we've read some of the data
-	** into our buffer.
+	** into our buffer.  Otherwise there is nothing to read, and a pipe
+	** that nobody writes to says so also where there is no /dev/null.
 	*/
+	if (pipe(p) < 0) {
+		syslog(LOG_ERR, "pipe: %s", strerror(errno));
+		httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
+		httpd_send_response(hc);
+		exit(1);
+	}
 	if ((hc->method == METHOD_POST || hc->method == METHOD_PUT || hc->method == METHOD_PATCH) &&
 	    hc->read_idx >= hc->checked_idx) {
-		int p[2];
-
-		if (pipe(p) < 0) {
-			syslog(LOG_ERR, "pipe: %s", strerror(errno));
-			httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
-			httpd_send_response(hc);
-			exit(1);
-		}
 		r = fork();
 		if (r < 0) {
 			syslog(LOG_ERR, "fork: %s", strerror(errno));
@@ -5042,30 +5052,12 @@ static void cgi_child(struct http_conn *hc)
 			cgi_interpose_input(hc, p[1]);
 			exit(0);
 		}
-
 		/* Need to schedule a kill for process r; but in the main process! */
-		(void)close(p[1]);
-		if (p[0] != STDIN_FILENO) {
-			dup2(p[0], STDIN_FILENO);
-			(void)close(p[0]);
-		}
-	} else {
-		/* Otherwise there is nothing to read.  A pipe that nobody
-		** writes to says so also where there is no /dev/null.
-		*/
-		int p[2];
-
-		if (pipe(p) < 0) {
-			syslog(LOG_ERR, "pipe: %s", strerror(errno));
-			httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
-			httpd_send_response(hc);
-			exit(1);
-		}
-		(void)close(p[1]);
-		if (p[0] != STDIN_FILENO) {
-			dup2(p[0], STDIN_FILENO);
-			(void)close(p[0]);
-		}
+	}
+	(void)close(p[1]);
+	if (p[0] != STDIN_FILENO) {
+		dup2(p[0], STDIN_FILENO);
+		(void)close(p[0]);
 	}
 
 	/* Set up stdout/stderr.  If we're doing CGI header parsing,
@@ -5074,8 +5066,6 @@ static void cgi_child(struct http_conn *hc)
 	*/
 	parse = strncmp(argp[0], "nph-", 4) != 0 && hc->mime_flag;
 	if (parse || hc->ssl) {
-		int p[2];
-
 		if (pipe(p) < 0) {
 			syslog(LOG_ERR, "pipe: %s", strerror(errno));
 			httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
