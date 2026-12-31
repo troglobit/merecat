@@ -234,6 +234,10 @@
   <dd>Wildcard pattern for CGI programs, for instance &quot;**.cgi&quot; or
       &quot;**.cgi|/cgi-bin/*&quot;. See the dedicated CGI section in
       <a class="Xr" href="merecat.8.html">merecat(8)</a> for more on this.
+    <p class="Pp">Programs run as the user of the server. For that reason the
+        files in the home directories of users,
+        <span class="Pa">~user/public_html</span>, are never run, neither as CGI
+        nor as PHP. A request for one that matches the pattern is refused.</p>
     <p class="Pp"></p>
     <div class="Bd-indent">
     <dl class="Bl-tag Bl-compact">

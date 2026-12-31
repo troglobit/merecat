@@ -5643,6 +5643,19 @@ sneaky:
 			return -1;
 		}
 
+		/* A program in the home directory of a user would run as
+		** the user of the server, not as its owner.  Only SSI
+		** pages are let through, those never run programs.
+		*/
+		if (hc->tildemapped && (is_php(hc, NULL) || !is_ssi(hc, NULL))) {
+			syslog(LOG_INFO, "%.80s URL \"%s\" is a program of a user, rejecting.",
+			       httpd_client(hc), hc->encodedurl);
+			httpd_send_err(hc, 403, err403title, "",
+				       ERROR_FORM(err403form, "The requested URL '%s' "
+						  "is forbidden.\n"), hc->encodedurl);
+			return -1;
+		}
+
 		if (hc->sb.st_mode & S_IXOTH && hc->hs->cgi_enabled)
 			return cgi(hc);
 

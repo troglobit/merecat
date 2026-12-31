@@ -218,6 +218,12 @@ See the dedicated CGI section in
 .Xr merecat 8
 for more on this.
 .Pp
+Programs run as the user of the server.  For that reason the files in
+the home directories of users,
+.Pa ~user/public_html ,
+are never run, neither as CGI nor as PHP.  A request for one that
+matches the pattern is refused.
+.Pp
 .Bl -tag -offset "" -compact
 .It Cm enabled = Ar <true | false>
 The CGI module is disabled by default.

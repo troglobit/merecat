@@ -366,6 +366,9 @@ compression using zlib.
 - Use only the `ciphers` that are listed.  A lone cipher was dropped,
   and a list for TLSv1.3 only, or for the older protocols only, had
   the defaults of OpenSSL added for the other
+- Files in `~user/public_html` are never run as CGI or PHP, a request
+  for one is refused.  They ran as the user of the server, not as
+  their owner
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled
