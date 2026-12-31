@@ -370,6 +370,9 @@ compression using zlib.
 - Files in `~user/public_html` are never run as CGI or PHP, a request
   for one is refused.  They ran as the user of the server, not as
   their owner
+- Fix output from CGI programs being held back until there was a
+  kilobyte of it, or the program was done.  A program that reports its
+  progress now shows it as it goes
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

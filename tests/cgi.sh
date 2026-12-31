@@ -30,6 +30,21 @@ test "$(code -X POST -H 'Content-Length: 5x' $URL/cgi-bin/body.cgi)" = "400"
 test "$(code -H 'Content-Length: 5' -H 'Content-Length: 6' -d 'hello' $URL/cgi-bin/body.cgi)" = "400"
 test "$(code -H 'Transfer-Encoding: chunked' -d 'hello' $URL/cgi-bin/body.cgi)" = "400"
 
+# What a program writes reaches the client when it is written, not
+# first when the program is done
+cat > srv/cgi-bin/slow.cgi <<'CGI'
+#!/bin/sh
+echo "Content-Type: text/plain"
+echo
+echo first
+sleep 5
+echo last
+CGI
+chmod 755 srv/cgi-bin/slow.cgi
+curl -sN --max-time 2 $URL/cgi-bin/slow.cgi > slow.out || true
+grep '^first$' slow.out
+rm slow.out
+
 cat > srv/cgi-bin/big.cgi <<'CGI'
 #!/bin/sh
 echo "Content-Type: application/octet-stream"

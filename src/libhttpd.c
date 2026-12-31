@@ -4832,6 +4832,18 @@ static void cgi_normalize_newline(char **headers, size_t *headers_len, size_t *h
 	*headers = buf;
 }
 
+/* What the program has written so far, without waiting for more */
+static ssize_t cgi_read(int rfd, char *buf, size_t len)
+{
+	ssize_t r;
+
+	do {
+		r = read(rfd, buf, len);
+	} while (r < 0 && errno == EINTR);
+
+	return r;
+}
+
 /* This routine is used for parsed-header CGIs.  The idea here is that the
 ** CGI can return special headers such as "Status:" and "Location:" which
 ** change the return status of the response.  Since the return status has to
@@ -4857,7 +4869,7 @@ static int cgi_relay_headers(struct http_conn *hc, int rfd)
 	headers_len = 0;
 	headers[0] = '\0';
 	for (;;) {
-		r = file_read(rfd, buf, sizeof(buf));
+		r = cgi_read(rfd, buf, sizeof(buf));
 		if (r <= 0) {
 			br = &(headers[headers_len]);
 			break;
@@ -4971,7 +4983,7 @@ static void cgi_interpose_output(struct http_conn *hc, int rfd, int parse)
 		/* Echo the rest of the output. */
 		for (;;) {
 			interpose_timeout(IDLE_SEND_TIMELIMIT);
-			r = file_read(rfd, buf, sizeof(buf));
+			r = cgi_read(rfd, buf, sizeof(buf));
 			if (r <= 0)
 				break;
 
