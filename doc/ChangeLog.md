@@ -360,6 +360,9 @@ compression using zlib.
   being answered 404 without a login, which told what is in it.  Also,
   a request for an `.htpasswd` or `.htaccess` file got no reply at
   all, now 404
+- Proxy: fix reply cut short when one of several `proxy-redirect`
+  rewrites did not fit, and a backend reply with an empty `Content-
+  Length` being read past its headers
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

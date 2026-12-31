@@ -1198,7 +1198,7 @@ static void proxy_rewrite_headers(connecttab *c)
 					       "proxy-redirect: skipping rewrite, "
 					       "buffer would exceed %d bytes",
 					       PROXY_HDR_MAX);
-					return;
+					goto done;
 				}
 				if (new_len > c->proxy_resp_size) {
 					char *nb = realloc(c->proxy_resp, new_len);
@@ -1206,7 +1206,7 @@ static void proxy_rewrite_headers(connecttab *c)
 						syslog(LOG_WARNING,
 						       "proxy-redirect: skipping rewrite, "
 						       "out of memory");
-						return;
+						goto done;
 					}
 					/* Recalculate pointers after realloc */
 					size_t val_off = (size_t)(val - buf);
@@ -1232,6 +1232,8 @@ static void proxy_rewrite_headers(connecttab *c)
 		}
 	}
 
+done:
+	/* What was rewritten before we gave up changed the length too */
 	c->proxy_resp_len = len;
 }
 
@@ -1407,8 +1409,11 @@ static int proxy_headers(connecttab *c)
 				c->proxy_framing = PROXY_FRAME_CHUNKED;
 		}
 
+		/* strtoul() skips line ends too, into the body and beyond */
 		val = proxy_header(buf, hdr_len, "content-length");
-		if (val && c->proxy_framing == PROXY_FRAME_NONE) {
+		while (val && (*val == ' ' || *val == '\t'))
+			val++;
+		if (val && isdigit((unsigned char)*val) && c->proxy_framing == PROXY_FRAME_NONE) {
 			c->proxy_framing = PROXY_FRAME_LENGTH;
 			c->proxy_left    = strtoul(val, NULL, 10);
 		}
