@@ -3203,6 +3203,17 @@ int httpd_proxy_access(struct http_conn *hc)
 	return rc == -1 ? -1 : 0;
 }
 
+/* The name of a host, and its port, are made up of few characters.
+** We show it in pages, look it up as a directory, and pass it on.
+*/
+static int bad_host(const char *host)
+{
+	if (host[0] == '.' || host[0] == ':')
+		return 1;
+
+	return host[strspn(host, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_:[]%")] != '\0';
+}
+
 int httpd_parse_request(struct http_conn *hc)
 {
 	size_t len;
@@ -3265,7 +3276,7 @@ int httpd_parse_request(struct http_conn *hc)
 		}
 		*url = '\0';
 
-		if (strchr(reqhost, '/') || reqhost[0] == '.' || reqhost[0] == ':') {
+		if (bad_host(reqhost)) {
 			httpd_send_err(hc, 400, httpd_err400title, "", httpd_err400form, "4");
 			return -1;
 		}
@@ -3370,8 +3381,9 @@ int httpd_parse_request(struct http_conn *hc)
 			} else if (strncasecmp(buf, "Host:", 5) == 0) {
 				cp = &buf[5];
 				cp += strspn(cp, " \t");
+				cp[strcspn(cp, " \t")] = '\0';
 				hc->hdrhost = cp;
-				if (strchr(hc->hdrhost, '/') || hc->hdrhost[0] == '.' || hc->hdrhost[0] == ':') {
+				if (bad_host(hc->hdrhost)) {
 					httpd_send_err(hc, 400, httpd_err400title, "", httpd_err400form, "7");
 					return -1;
 				}
@@ -4199,11 +4211,23 @@ static int child_ls(struct http_conn *hc, DIR *dirp)
 	long len;
 	char *proto;
 	char *buf;
+	char *url;
+	size_t urlsz;
+
+	/* The URL is as the client wrote it, the page shows it */
+	urlsz = strlen(hc->encodedurl) * 6 + 9;
+	url = malloc(urlsz);
+	if (!url) {
+		syslog(LOG_ERR, "out of memory listing %s", hc->expnfilename);
+		goto error;
+	}
+	defang(hc->encodedurl, url, urlsz);
 
 	fp = tempfile();
 	if (!fp) {
 		syslog(LOG_ERR, "tmpfile: %s", strerror(errno));
 error:
+		free(url);
 		httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
 		return 1;
 	}
@@ -4233,9 +4257,11 @@ error:
 		"  <th class=\"right\" style=\"width: 3em;\">Size</th>\n"
 		"  <th style=\"width: 7em;\">Last modified</th>\n"
 		" </tr>\n",
-		proto, get_hostname(hc), hc->encodedurl,
+		proto, get_hostname(hc), url,
 		httpd_css_default(),
-		proto, get_hostname(hc), hc->encodedurl);
+		proto, get_hostname(hc), url);
+	free(url);
+	url = NULL;
 
 	/* Read in names. */
 	child_ls_read_names(hc, dirp, fp, 1);

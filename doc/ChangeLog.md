@@ -354,6 +354,8 @@ compression using zlib.
   it was left out without a word
 - Fix `check-referer` not covering the index file of a directory, when
   asked for by the name of the directory
+- Refuse a `Host` with other characters than those of a host name, and
+  escape the URL shown in directory listings
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled
