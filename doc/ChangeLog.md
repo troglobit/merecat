@@ -352,6 +352,8 @@ compression using zlib.
 - Up to 8 `server`, `redirect`, and `location` sections, from 2.  One
   too many, also of `proxy-pass`, is now an error at startup.  Before,
   it was left out without a word
+- Fix `check-referer` not covering the index file of a directory, when
+  asked for by the name of the directory
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

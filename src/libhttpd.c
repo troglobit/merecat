@@ -5714,6 +5714,24 @@ static int check_referer(struct http_conn *hc)
 
 
 /* Returns 1 if ok to serve the url, 0 if not. */
+/* The URL may be for what it names, or for what it led us to: the
+** index file of a directory, say.
+*/
+static int referer_url(struct http_conn *hc)
+{
+	size_t len = strlen(hc->hostdir);
+	char *fn = hc->expnfilename;
+
+	if (match(hc->hs->url_pattern, hc->origfilename) || match(hc->hs->url_pattern, fn))
+		return 1;
+
+	/* A pattern is written for the URL, without the directory of the host */
+	if (len > 0 && !strncmp(fn, hc->hostdir, len) && fn[len] == '/')
+		return match(hc->hs->url_pattern, &fn[len + 1]);
+
+	return 0;
+}
+
 static int really_check_referer(struct http_conn *hc)
 {
 	struct httpd *hs;
@@ -5729,7 +5747,7 @@ static int really_check_referer(struct http_conn *hc)
 	/* Check for an empty referer. */
 	if (!hc->referer || hc->referer[0] == '\0' || (cp1 = strstr(hc->referer, "//")) == NULL) {
 		/* Disallow if we require a referer and the url matches. */
-		if (hs->no_empty_referers && match(hs->url_pattern, hc->origfilename))
+		if (hs->no_empty_referers && referer_url(hc))
 			return 0;
 
 		/* Otherwise ok. */
@@ -5775,7 +5793,7 @@ static int really_check_referer(struct http_conn *hc)
 	/* If the referer host doesn't match the local host pattern, and
 	** the filename does match the url pattern, it's an illegal reference.
 	*/
-	if (!match(lp, refhost) && match(hs->url_pattern, hc->origfilename))
+	if (!match(lp, refhost) && referer_url(hc))
 		return 0;
 
 	/* Otherwise ok. */
