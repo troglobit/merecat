@@ -29,7 +29,7 @@ still has a limited feature set:
  - Reverse proxy (`proxy-pass`), to front local app servers like nginx does
  - Native PHP support, using `php-cgi` if enabled in `merecat.conf`
 
-The resulting footprint (~170 kiB) makes it quick and suitable for small
+The resulting footprint (< 200 kiB) makes it quick and suitable for small
 and embedded systems!
 
 Merecat is available as free/open source software under the simplified
