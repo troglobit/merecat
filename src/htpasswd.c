@@ -336,6 +336,7 @@ static int activate_template(char *template, char *file)
 {
 	char *buf;
 	FILE *in, *out;
+	int rc;
 
 	in = fopen(template, "r");
 	if (!in)
@@ -357,11 +358,14 @@ static int activate_template(char *template, char *file)
 	while (fgets(buf, BUFSIZ, in))
 		fputs(buf, out);
 
+	/* A disk that is full is first known for sure when we close */
+	rc = ferror(in) || ferror(out);
 	free(buf);
 	fclose(in);
-	fclose(out);
+	if (fclose(out))
+		rc = 1;
 
-	return 0;
+	return rc;
 }
 
 /*
@@ -373,7 +377,7 @@ static int update_file(char *file, int create, const char *user, const char *ent
 {
 	char line[MAX_STRING_LEN];
 	FILE *tfp, *f = NULL;
-	int found = 0;
+	int found = 0, rc;
 	mode_t um;
 
 	if (!create) {
@@ -431,12 +435,19 @@ static int update_file(char *file, int create, const char *user, const char *ent
 
 	if (f)
 		fclose(f);
-	fclose(tfp);
+
+	/* The file is not touched until all of its new content is safe */
+	rc = ferror(tfp);
+	if (fclose(tfp) || rc) {
+		fprintf(stderr, "Failed writing temp file, %s is unchanged.\n", file);
+		unlink(tmp);
+		return 1;
+	}
 
 	if (found || entry) {
 		if (activate_template(tmp, file)) {
 			fprintf(stderr, "Failed writing to %s: %s\n", file, strerror(errno));
-			unlink(tmp);
+			fprintf(stderr, "It may be incomplete, its new content is in %s\n", tmp);
 			return 1;
 		}
 	}
