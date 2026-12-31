@@ -849,7 +849,7 @@ static char *proxy_build_request(connecttab *c)
 	const char        *proto  = hc->hs->ctx ? "https" : "http";
 	const char        *url    = hc->encodedurl;
 	const char        *host   = pr->host;
-	char               url_buf[4096];
+	char              *url_buf = NULL;
 	char               host_buf[264];
 	char               cl_buf[64];
 	char              *req = NULL;
@@ -874,10 +874,9 @@ static char *proxy_build_request(connecttab *c)
 		const char *rem  = (rc > 1) ? url + rc : url;
 		const char *base = strcmp(pr->path, "/") == 0 ? "" : pr->path;
 
-		snprintf(url_buf, sizeof(url_buf), "%s%s%s",
-			 base,
-			 (rem[0] && rem[0] != '/') ? "/" : "",
-			 rem);
+		if (asprintf(&url_buf, "%s%s%s", base,
+			     (rem[0] && rem[0] != '/') ? "/" : "", rem) < 0)
+			return NULL;
 		url = url_buf[0] ? url_buf : "/";
 	}
 
@@ -930,6 +929,7 @@ static char *proxy_build_request(connecttab *c)
 		(hc->contenttype && *hc->contenttype) ? "\r\n"           : "",
 		cl_buf);
 
+	free(url_buf);
 	if (hlen < 0)
 		return NULL;
 

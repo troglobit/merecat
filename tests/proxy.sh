@@ -121,6 +121,10 @@ curl -s 'http://localhost:8086/proxy/search?q=foo&n=2' | grep '"path".*"/proxy/s
 echo "Pass 7/22"
 curl -s 'http://localhost:8086/v2proxy/search?q=bar' | grep '"path".*"/v2/search?q=bar"'
 
+# A long URL is forwarded whole when its prefix is stripped
+long=$(head -c 4500 /dev/zero | tr '\0' x)
+curl -s "http://localhost:8086/strip/$long" | grep "\"path\".*\"/$long\""
+
 # Pass 8/22: POST body larger than one read() arrives complete at the backend
 #   1 MiB body cannot fit in the socket buffers with the headers, so this
 #   exercises the request body buffering (CNST_PROXY_BODY) path.
