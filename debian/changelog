@@ -29,7 +29,13 @@ merecat (3.00~rc2) unstable; urgency=medium
     - Proxy: apply .htaccess and .htpasswd to requests for a backend
     - Fix the server stalling on large files, on a proxy client that
       does not read, and on a file truncated while being sent
-    - Fix CGI helper processes that never went away
+    - Fix CGI helper processes that never went away, and stop all of
+      a CGI program that runs past its time limit
+    - CGI: output reaches the client as the program writes it
+    - Programs in ~user/public_html are never run, as CGI or PHP
+    - Answer pipelined requests
+    - Fix HTTPS and proxy-pass with chroot, certificates are read and
+      host names looked up before the chroot
     - Fix handling of request bodies on kept connections, and of HEAD
       requests that get an error reply
     - ETag is now made from the size and time stamp of the file
