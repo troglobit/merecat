@@ -9,6 +9,7 @@
 */
 
 #include <config.h>
+#include <ctype.h>
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
@@ -493,7 +494,7 @@ int main(int argc, char *argv[])
 	char hash[MAX_STRING_LEN];
 	char pass[MAX_STRING_LEN];
 	char *pw = pass;
-	int c, found;
+	int c, found, i, bad = 0;
 	FILE *f;
 
 	while ((c = getopt(argc, argv, "25BbC:cDhimnr:v")) != EOF) {
@@ -584,7 +585,16 @@ int main(int argc, char *argv[])
 		return 1;
 	}
 
-	if (strchr(user, ':') || user[0] == '#') {
+	if (strchr(user, ':') || user[0] == '#' || !user[0])
+		bad = 1;
+
+	/* A newline in the name would start a line of its own in the file */
+	for (i = 0; user[i]; i++) {
+		if (iscntrl((unsigned char)user[i]))
+			bad = 1;
+	}
+
+	if (bad) {
 		fprintf(stderr, "%s: username contains an illegal character\n", argv[0]);
 		return 1;
 	}

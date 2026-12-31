@@ -70,6 +70,14 @@ $HTPASSWD -b srv/secret/.htpasswd colon 'pass:word'
 [ "$(code colon:pass)"      = 401 ]
 [ "$(code testuser:testpass:more)" = 401 ]
 
+# A name cannot bring a line of its own into the file
+if $HTPASSWD -b srv/secret/.htpasswd "$(printf 'eve\nghost:x')" pass; then
+    exit 1
+fi
+if grep -q '^ghost' srv/secret/.htpasswd; then
+    exit 1
+fi
+
 # The end of a long line is not a user
 hash=$(grep '^testuser:' srv/secret/.htpasswd | cut -d: -f2)
 printf '#%sghost2:%s\n' "$(head -c 498 /dev/zero | tr '\0' x)" "$hash" >> srv/secret/.htpasswd

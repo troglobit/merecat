@@ -284,7 +284,8 @@ compression using zlib.
 - Fix `htpasswd` dropping non-ASCII characters from a password typed
   at the terminal, such passwords never matched
 - More `htpasswd` fixes: buffer overflow and EOF hang reading
-  passwords, predictable salt, and temp file left behind on error
+  passwords, predictable salt, temp file left behind on error, and a
+  user name with a newline in it adding a second line to the file
 - Fix TLS handshake blocking the event loop; a client trickling
   handshake bytes stalled the entire server.  Also fix a use-after-free
   when the handshake failed
