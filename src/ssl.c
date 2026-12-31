@@ -300,15 +300,13 @@ void *httpd_ssl_init(char *cert, char *key, char *dhparm, char *proto, char *cip
 		*/
 		split_ciphers(ciphers, &list, &suite);
 		ok = list && suite && (list[0] || suite[0]);
-		if (ok && list[0])
-			ok = SSL_CTX_set_cipher_list(ctx, list) == 1;
-		else if (ok)
-			ok = SSL_CTX_set_min_proto_version(ctx, MAX(min_version, TLS1_3_VERSION)) == 1;
-		if (ok && suite[0])
-			ok = SSL_CTX_set_ciphersuites(ctx, suite) == 1;
-		else if (ok)
-			ok = min_version < TLS1_3_VERSION &&
-			     SSL_CTX_set_max_proto_version(ctx, TLS1_2_VERSION) == 1;
+		if (ok)
+			ok = list[0] ? SSL_CTX_set_cipher_list(ctx, list) == 1
+				     : SSL_CTX_set_min_proto_version(ctx, MAX(min_version, TLS1_3_VERSION)) == 1;
+		if (ok)
+			ok = suite[0] ? SSL_CTX_set_ciphersuites(ctx, suite) == 1
+				      : min_version < TLS1_3_VERSION &&
+					SSL_CTX_set_max_proto_version(ctx, TLS1_2_VERSION) == 1;
 		free(list);
 		free(suite);
 		if (!ok) {
@@ -507,8 +505,9 @@ void httpd_ssl_close(struct http_conn *hc)
 	hc->ssl = NULL;
 }
 
-/* The connection is someone else's to end, a child of ours that
- * writes the response.  Anything from us would only get in its way.
+/* The connection is not ours to end with a goodbye: a child of ours
+ * writes the response, or the response was cut short.  Anything from
+ * us would only get in the way.
  */
 void httpd_ssl_abandon(struct http_conn *hc)
 {

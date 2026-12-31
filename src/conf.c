@@ -203,14 +203,16 @@ static void conf_ssl(struct srv *srv, cfg_t *cfg)
 #endif
 }
 
-/* A section too many was left out without a word, and went missing */
+/* More sections than there is room for is an error, not a silent cut */
 static int too_many(cfg_t *cfg, const char *name, size_t max)
 {
-	if (cfg_size(cfg, name) <= max)
+	unsigned int num = cfg_size(cfg, name);
+
+	if (num <= max)
 		return 0;
 
 	syslog(LOG_ERR, "Too many %s sections, %u found and at most %u supported",
-	       name, cfg_size(cfg, name), (unsigned int)max);
+	       name, num, (unsigned int)max);
 
 	return 1;
 }
@@ -243,7 +245,7 @@ int conf_srv(struct srv arr[], size_t len)
 	if (too_many(cfg, "server", len))
 		return -1;
 
-	for (i = 0; i < cfg_size(cfg, "server") && i < len; i++) {
+	for (i = 0; i < cfg_size(cfg, "server"); i++) {
 		cfg_t *srv;
 
 		srv = cfg_getnsec(cfg, "server", i);
