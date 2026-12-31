@@ -16,6 +16,7 @@ cat > tls/cgi-bin/echo.cgi <<'CGI'
 echo "Content-Type: text/plain"
 echo
 echo "method=$REQUEST_METHOD"
+echo "https=$HTTPS"
 cat
 CGI
 cat > tls/cgi-bin/nph-raw.cgi <<'CGI'
@@ -54,6 +55,9 @@ curl -sk $URL/index.html | grep '^tls-index$'
 
 # A program that reads nothing is not left waiting for the client
 curl -sk --max-time 10 $URL/cgi-bin/echo.cgi | grep '^method=GET'
+
+# The program is told that the request came encrypted
+curl -sk --max-time 10 $URL/cgi-bin/echo.cgi | grep '^https=on$'
 
 # Nothing older than TLSv1.2 unless the .conf file asks for it
 ! curl -sk --tlsv1.1 --tls-max 1.1 --max-time 10 $URL/index.html

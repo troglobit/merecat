@@ -4417,6 +4417,8 @@ static char **make_envp(struct http_conn *hc)
 		envp[envn++] = build_env("SERVER_NAME=%s", cp);
 	envp[envn++] = "GATEWAY_INTERFACE=CGI/1.1";
 	envp[envn++] = build_env("SERVER_PROTOCOL=%s", hc->protocol);
+	if (hc->ssl)
+		envp[envn++] = build_env("HTTPS=%s", "on");
 	snprintf(buf, sizeof(buf), "%d", (int)hc->hs->port);
 	envp[envn++] = build_env("SERVER_PORT=%s", buf);
 	envp[envn++] = build_env("REQUEST_METHOD=%s", httpd_method_str(hc->method));

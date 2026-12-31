@@ -347,6 +347,8 @@ compression using zlib.
 - Refuse to start with an `ssl` protocol, cipher list, or `dhfile`
   that OpenSSL cannot use, before the server ran without what was
   asked for
+- CGI: set `HTTPS=on` for requests that came over HTTPS, programs
+  could not tell
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled
