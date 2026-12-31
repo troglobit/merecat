@@ -34,7 +34,7 @@ and embedded systems!
 
 Merecat is available as free/open source software under the simplified
 2-clause [BSD license][license].  For more information, see the manual
-page `merecat(8)`, or the [FAQ][].
+pages [`merecat(8)`][man8 page] and [`merecat.conf(5)`][man5 page].
 
 The rest of this README covers some basic functions and recommendations.
 For more in-depth use-case examples, see the following HowTos:
@@ -475,8 +475,9 @@ the original [thttpd][] -- the tiny/turbo/throttling HTTP server.
 [Let's Encrypt]:    https://letsencrypt.org/
 [libConfuse]:       https://github.com/martinh/libconfuse/
 [configure]:        https://www.gnu.org/software/automake/manual/html_node/Cross_002dCompilation.html
-[FAQ]:              http://halplant.com:2001/server/thttpd_FAQ.html
-[thttpd]:           http://www.acme.com/software/thttpd/
+[man5 page]:        https://man.troglobit.com/man5/merecat.conf.5.html
+[man8 page]:        https://man.troglobit.com/man8/merecat.8.html
+[thttpd]:           https://www.acme.com/software/thttpd/
 [sthttpd]:          https://github.com/blueness/sthttpd/
 [License]:          https://en.wikipedia.org/wiki/BSD_licenses
 [License Badge]:    https://img.shields.io/badge/License-BSD%202--Clause-orange.svg
