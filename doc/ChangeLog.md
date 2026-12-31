@@ -356,6 +356,10 @@ compression using zlib.
   asked for by the name of the directory
 - Refuse a `Host` with other characters than those of a host name, and
   escape the URL shown in directory listings
+- Fix requests for missing files in a password protected directory
+  being answered 404 without a login, which told what is in it.  Also,
+  a request for an `.htpasswd` or `.htaccess` file got no reply at
+  all, now 404
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

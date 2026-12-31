@@ -75,3 +75,15 @@ hash=$(grep '^testuser:' srv/secret/.htpasswd | cut -d: -f2)
 printf '#%sghost2:%s\n' "$(head -c 498 /dev/zero | tr '\0' x)" "$hash" >> srv/secret/.htpasswd
 [ "$(code ghost2:testpass)"   = 401 ]
 [ "$(code testuser:testpass)" = 200 ]
+
+# Without a login there is no telling what is in the directory, the
+# password file included
+code() {
+    curl -s -o /dev/null -w '%{http_code}' "$@"
+}
+[ "$(code http://localhost:8086/secret/no-such-file)"     = 401 ]
+[ "$(code http://localhost:8086/secret/no/such/dir/file)" = 401 ]
+[ "$(code http://localhost:8086/secret/index.html/more)"  = 401 ]
+[ "$(code --user testuser:testpass http://localhost:8086/secret/no-such-file)" = 404 ]
+[ "$(code --user testuser:testpass http://localhost:8086/secret/.htpasswd)"    = 404 ]
+[ "$(code http://localhost:8086/no-such-file)"            = 404 ]

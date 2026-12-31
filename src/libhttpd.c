@@ -1472,6 +1472,7 @@ static int access_check(struct http_conn *hc, char *dir)
 		if (strstr(hc->expnfilename, ACCESS_FILE)) {
 			syslog(LOG_NOTICE, "%.80s URL \"%.80s\" tried to retrieve access file",
 			       httpd_client(hc), hc->encodedurl);
+			httpd_send_err(hc, 404, err404title, "", err404form, hc->encodedurl);
 			return -1;
 		}
 
@@ -1682,6 +1683,7 @@ static int auth_check(struct http_conn *hc, char *dir)
 		if (strstr(hc->expnfilename, AUTH_FILE)) {
 			syslog(LOG_NOTICE, "%.80s URL \"%.80s\" tried to retrieve auth file",
 			       httpd_client(hc), hc->encodedurl);
+			httpd_send_err(hc, 404, err404title, "", err404form, hc->encodedurl);
 			return -1;
 		}
 
@@ -3140,6 +3142,44 @@ static void forwarded_client(struct http_conn *hc)
 }
 
 /*
+** The access and password files that go for a path which is not a file
+** of ours: one that does not exist, or one for a backend.  They are the
+** ones of the nearest directory in the path that does exist.  Returns
+** -1 when the reply is a refusal, already made.
+*/
+static int dir_check(struct http_conn *hc)
+{
+	struct stat st;
+	char *dir, *ptr;
+	int rc = 0;
+
+	dir = strdup(hc->expnfilename[0] ? hc->expnfilename : ".");
+	if (!dir) {
+		httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
+		return -1;
+	}
+	while (stat(dir, &st) || !S_ISDIR(st.st_mode)) {
+		ptr = strrchr(dir, '/');
+		if (!ptr) {
+			strcpy(dir, ".");
+			break;
+		}
+		*ptr = 0;
+	}
+
+#ifdef ACCESS_FILE
+	rc = access_check(hc, dir);
+#endif
+#ifdef AUTH_FILE
+	if (rc != -1)
+		rc = auth_check(hc, dir);
+#endif
+	free(dir);
+
+	return rc == -1 ? -1 : 0;
+}
+
+/*
 ** What goes to a backend is behind the same access and password files
 ** as a file with that path would be, from the directory nearest to it
 ** that exists and up.  Returns -1 when the reply is a refusal, already
@@ -3149,9 +3189,7 @@ static void forwarded_client(struct http_conn *hc)
 int httpd_proxy_access(struct http_conn *hc)
 {
 	const char *cp = hc->encodedurl;
-	struct stat st;
-	char *dir, *ptr;
-	int dots = 0, other = 0, rc = 0;
+	int dots = 0, other = 0;
 
 	for (;;) {
 		int c = (unsigned char)*cp++;
@@ -3178,29 +3216,7 @@ int httpd_proxy_access(struct http_conn *hc)
 		}
 	}
 
-	dir = strdup(hc->expnfilename[0] ? hc->expnfilename : ".");
-	if (!dir) {
-		httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
-		return -1;
-	}
-	if (stat(dir, &st) || !S_ISDIR(st.st_mode)) {
-		ptr = strrchr(dir, '/');
-		if (ptr)
-			*ptr = 0;
-		else
-			strcpy(dir, ".");
-	}
-
-#ifdef ACCESS_FILE
-	rc = access_check(hc, dir);
-#endif
-#ifdef AUTH_FILE
-	if (rc != -1)
-		rc = auth_check(hc, dir);
-#endif
-	free(dir);
-
-	return rc == -1 ? -1 : 0;
+	return dir_check(hc);
 }
 
 /* The name of a host, and its port, are made up of few characters.
@@ -5422,7 +5438,13 @@ int httpd_start_request(struct http_conn *hc, struct timeval *now)
 
 	/* Open and stat the file. */
 	if (open_file(hc->expnfilename, &hc->sb, &hc->file_fd) < 0) {
-		if (ENOENT == errno)
+		int missing = ENOENT == errno || ENOTDIR == errno;
+
+		/* What is in a directory is not for everyone to find out */
+		if (dir_check(hc))
+			return -1;
+
+		if (missing)
 			httpd_send_err(hc, 404, err404title, "", err404form, hc->encodedurl);
 		else
 			httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
@@ -5449,7 +5471,8 @@ int httpd_start_request(struct http_conn *hc, struct timeval *now)
 	if (S_ISDIR(hc->sb.st_mode)) {
 		/* If there's pathinfo, it's just a non-existent file. */
 		if (hc->pathinfo[0] != '\0') {
-			httpd_send_err(hc, 404, err404title, "", err404form, hc->encodedurl);
+			if (!dir_check(hc))
+				httpd_send_err(hc, 404, err404title, "", err404form, hc->encodedurl);
 			return -1;
 		}
 
@@ -5549,7 +5572,8 @@ int httpd_start_request(struct http_conn *hc, struct timeval *now)
 		}
 	} else if (!S_ISREG(hc->sb.st_mode)) {
 		/* Err, not a regular file and not a directory? */
-		httpd_send_err(hc, 404, err404title, "", err404form, hc->encodedurl);
+		if (!dir_check(hc))
+			httpd_send_err(hc, 404, err404title, "", err404form, hc->encodedurl);
 		return -1;
 	}
 
