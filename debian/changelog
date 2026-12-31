@@ -33,6 +33,13 @@ merecat (3.00~rc2) unstable; urgency=medium
     - Fix handling of request bodies on kept connections, and of HEAD
       requests that get an error reply
     - ETag is now made from the size and time stamp of the file
+    - HTTPS: TLSv1.2 is the oldest protocol by default, only the listed
+      ciphers are used, and unusable ssl settings stop the server
+    - CGI: set HTTPS=on for requests over HTTPS
+    - Up to 8 server, redirect, and location sections, one too many is
+      an error at startup
+    - Fix check-referer for the index file of a directory, and missing
+      files in a protected directory being reported without a login
     - Fix HSTS header ending up in the body of OPTIONS replies
     - Reject an encoded NUL in the request path, and a Host header
       without a host name
