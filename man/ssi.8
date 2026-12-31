@@ -25,7 +25,7 @@
 .\" CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 .\" ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 .\" THE POSSIBILITY OF SUCH DAMAGE.
-.Dd Dec 26, 2026
+.Dd Dec 31, 2026
 .Dt SSI 8 SMM
 .Os "merecat (3.00)"
 .Sh NAME
@@ -179,7 +179,8 @@ which also cannot include CGI programs.  Only pages run it, files that
 match the pattern of the SSI module.  In any other file a page includes
 it is an error, such a file may hold text from people who should not
 run commands.  Variables set in such a file are not passed on to a
-command either, nor is a time format it has set used for the dates.  This command accepts two tags:
+command either, nor is a time format it has set used for the dates.
+This command accepts two tags:
 .Bl -tag -width Ds
 .It Cm cmd
 A command line for

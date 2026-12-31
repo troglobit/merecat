@@ -25,7 +25,7 @@
 .\" CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 .\" ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 .\" THE POSSIBILITY OF SUCH DAMAGE.
-.Dd Dec 25, 2026
+.Dd Dec 31, 2026
 .Dt MERECAT 8 SMM
 .Os "merecat (3.00)"
 .Sh NAME
@@ -67,6 +67,15 @@ HTTP/1.1 Keep-alive
 .It
 Built-in gzip deflate using zlib
 .It
+Basic authentication and access control, with
+.Pa .htpasswd
+and
+.Pa .htaccess
+files
+.It
+Server-Side Includes (SSI), see
+.Xr ssi 8
+.It
 HTTPS support using OpenSSL/LibreSSL
 .It
 Dual server support, both HTTP/HTTPS from one process
@@ -83,7 +92,7 @@ Native PHP support, using php-cgi, if enabled in
 .Xr merecat.conf 5
 .El
 .Pp
-The resulting footprint (~170 kiB) makes Merecat suitable for small and
+The resulting footprint (< 200 kiB) makes Merecat suitable for small and
 embedded systems.
 .Sh OPTIONS
 This program follows the usual UNIX command line syntax.  Some options
@@ -189,11 +198,12 @@ info, debug.  The default is notice.
 Runs
 .Nm
 in the foreground like a regular program.  Required when running in
-a process monitor like Finit or systemd.  This also enables logging of
-errors and warnings to stderr, which can be disabled with
+a process monitor like Finit or systemd.  Log messages are then also
+printed on stderr, which can be disabled with
 .Fl s .
 .It Fl p Ar PORT
-Alternate TCP port number to listen on.  The default is 80.  The config
+Alternate TCP port number to listen on.  The default is 80, or 443 when
+HTTPS is enabled.  The config
 file setting for this flag is
 .Cm port = Ar PORT .
 .It Fl P Ar PIDFN
@@ -215,8 +225,7 @@ Use syslog, even though running in foreground,
 .Fl n .
 .Nm
 uses syslog by default, this option is only relevant when running in the
-foreground to prevent warning and error messages to be printed to
-stderr.
+foreground, to keep log messages from being printed on stderr.
 .It Fl S
 Do explicit symbolic link checking.  Normally, merecat does not expand
 any symbolic links in filenames.  For increased security this option can
@@ -230,7 +239,7 @@ is
 Enable throttling using this file with throttle settings.  See below for
 details.
 .It Fl u Ar USERNAME
-User to drop privileges to to after initialization when started as root.
+User to drop privileges to after initialization when started as root.
 The default is
 .Ar nobody ,
 on some systems
@@ -267,8 +276,12 @@ this means the program must be started as root.  However, the last thing
 it does during initialization is to give up root access by becoming
 another user, so this is safe.
 .Pp
-The program can also be compile-time configured to always
-do a chroot(), without needing the -r flag.
+It is enabled with
+.Cm chroot = true
+in the config file, or with the
+.Fl r
+flag.  The certificate and key of an HTTPS server are read before the
+chroot, so they can be kept outside of it.
 .Pp
 Note that with some other web servers, such as NCSA httpd, setting up a
 directory tree for use with chroot() is complicated, involving creating
@@ -325,7 +338,8 @@ is disabled unless enabled with
 The number of CGI programs that may run at the same time is limited, by
 default to 50.  When the limit is reached new CGI requests get a
 .Qq 503 Service Unavailable .
-A CGI program that runs for longer than 90 seconds is killed.
+A CGI program that runs for longer than 90 seconds is stopped, along
+with any programs it has started.
 .Pp
 Note: the current working directory when a CGI program gets run is the
 directory that the CGI program lives in.  This isn't in the CGI 1.1
@@ -336,9 +350,11 @@ Relevant
 defines:
 .Cm CGI_PATTERN, CGI_TIMELIMIT, CGI_NICE, CGI_PATH, CGI_LD_LIBRARY_PATH, CGIBINDIR .
 .Sh BASIC AUTHENTICATION
-Basic authentication is available as an option at compile time.  See the
-included configure script for details.  When enabled, it uses a password
-file in the directory to be protected, called
+Basic authentication is enabled by default, it can be left out at build
+time with the
+.Fl -disable-htpasswd
+option to the configure script.  It uses a password file in the
+directory to be protected, called
 .Pa .htpasswd
 by default.  This file is formatted as the familiar colon-separated
 username/encrypted-password pair, records delimited by newlines.  The
@@ -353,7 +369,9 @@ can use a global
 .Pa .htpasswd
 file if started with the
 .Fl g
-switch, or you can rely on a per directory file which also protects
+switch, or with
+.Cm global-passwd = true
+in the config file, or you can rely on a per directory file which also protects
 subdirectories.
 .Pp
 Relevant
@@ -361,9 +379,11 @@ Relevant
 define:
 .Cm AUTH_FILE
 .Sh ACCESS RESTRICTION
-Access restriction is available as an option at compile time.  If
-enabled, it uses an access file in the directory to be protected,
-called
+Access restriction is enabled by default, it can be left out at build
+time with the
+.Fl -disable-htaccess
+option to the configure script.  It uses an access file in the
+directory to be protected, called
 .Pa .htaccess
 by default.  This file consists of a rule and a host address or a
 network range per line.  Valid rules are:
@@ -391,7 +411,9 @@ can use a global
 .Pa .htaccess
 file if started with the
 .Fl g
-switch, or you can rely on a per directory file which also protects
+switch, or with
+.Cm global-passwd = true
+in the config file, or you can rely on a per directory file which also protects
 subdirectories.
 .Pp
 Note that rules are processed in the same order as they are listed in the
@@ -506,7 +528,9 @@ probably out of luck (but see
 for more info).
 .Pp
 Third and last, you must set up merecat to handle the multiple hosts.
-The easiest way is with the
+The easiest way is with
+.Cm virtual-host = true
+in the config file, or the
 .Fl v
 flag.  This works with either CNAME multihosting or multiple-IP
 multihosting.  What it does is send each incoming request to a
@@ -657,14 +681,20 @@ line option
 .Fl I Ar IDENT
 is used.  The facility defaults to
 .Ar LOG_DAEMON .
-Aside from error messages, there are only a few log entry types of
-interest, all fairly similar to CERN Common Log Format:
+Aside from error messages, each request is logged with the address of
+the client, the user if any, the request, the status and size of the
+reply, the referer, and the user agent:
 .Bd -unfilled -offset left
-  Aug  6 15:40:34 acme merecat[583]: 165.113.207.103 - - "GET /file" 200 357
-  Aug  6 15:40:43 acme merecat[583]: 165.113.207.103 - - "HEAD /file" 200 0
-  Aug  6 15:41:16 acme merecat[583]: referer http://www.acme.com/ -> /dir
-  Aug  6 15:41:16 acme merecat[583]: user-agent Mozilla/1.1N
+  Aug  6 15:40:34 acme merecat[583]: 192.0.2.103: - "GET /file HTTP/1.1" 200 357 "" "curl/8.5.0"
+  Aug  6 15:40:43 acme merecat[583]: 192.0.2.103: jef "HEAD /file HTTP/1.1" 200 0 "" "curl/8.5.0"
 .Ed
+.Pp
+Requests are logged at level info.  With the default log level, notice,
+they are not logged, start
+.Nm
+with
+.Fl l Ar info
+to get them.
 .Pp
 Note that
 .Nm
@@ -674,8 +704,6 @@ harder to spoof).
 .Pp
 If started in the foreground,
 .Fl n ,
-and with debug log level,
-.Fl l Ar debug ,
 logs will also be printed on stderr, unless the user also requested
 .Fl s .
 However, not all systems support the
@@ -697,6 +725,9 @@ command:
 These signals tell
 .Nm
 to shut down immediately.
+.It Cm HUP
+Ignored.  The config file is not read again, changes to it require a
+restart.
 .It Cm USR1
 This signal tells
 .Nm

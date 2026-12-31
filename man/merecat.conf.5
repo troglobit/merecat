@@ -25,7 +25,7 @@
 .\" CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 .\" ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 .\" THE POSSIBILITY OF SUCH DAMAGE.
-.Dd Dec 25, 2026
+.Dd Dec 31, 2026
 .Dt MERECAT.CONF 5
 .Os "merecat (3.00)"
 .Sh NAME
@@ -84,26 +84,9 @@ similar into the chroot.
 The certificate and key of a server are read before the chroot, and the
 host names of its backends are looked up then, so those need not be in
 it.  Disabled by default.
-.It Cm max-connections = Ar NUM
-Maximum number of simultaneous client connections, default
-.Ar 1024 .
-Each connection costs one file descriptor, two while it is proxied to a
-backend, and at startup
-.Nm merecat
-raises its own
-.Cm RLIMIT_NOFILE
-to match rather than claiming every descriptor the hard limit allows.
-Sizing the connection table this way keeps the resident memory of an
-idle server at a few MiB.
-.Pp
-When the hard limit cannot cover the request, the number of connections
-is reduced to fit and a warning is logged at startup.  Running under
-systemd the ceiling comes from
-.Cm LimitNOFILE
-in the unit file.
 .It Cm compression-level = Ar -1..9
 Control the compression level of the built-in Apache-like mod_deflate.
-The default value is -1, which gives a reasonable compromize between
+The default value is -1, which gives a reasonable compromise between
 speed and compression.  To disable compression set this to
 .Ar 0
 and to get maximum compression,
@@ -139,7 +122,8 @@ and
 file, or serves the file without password.
 .It Cm hostname = Ar HOSTNAME
 The hostname to bind to when multihoming.  For more details on this, see
-below discussion.
+the section on multihoming in
+.Xr merecat 8 .
 .It Cm list-dotfiles = Ar <true | false>
 Show dotfiles in directory listings.  Disabled by default, i.e., files
 with a name starting with a dot are not listed.
@@ -159,34 +143,28 @@ then replies with
 .Qq Cache-Control: no-cache,no-store
 and no
 .Qq ETag: .
+.It Cm max-connections = Ar NUM
+Maximum number of simultaneous client connections, default
+.Ar 1024 .
+Each connection costs one file descriptor, two while it is proxied to a
+backend, and at startup
+.Nm merecat
+raises its own
+.Cm RLIMIT_NOFILE
+to match rather than claiming every descriptor the hard limit allows.
+Sizing the connection table this way keeps the resident memory of an
+idle server at a few MiB.
+.Pp
+When the hard limit cannot cover the request, the number of connections
+is reduced to fit and a warning is logged at startup.  Running under
+systemd the ceiling comes from
+.Cm LimitNOFILE
+in the unit file.
 .It Cm port = Ar PORT
 The web server Internet port to listen to, defaults to 80, or 443 when
 HTTPS is enabled.  See the
 .Cm ssl
 section below for more on configuring an HTTPS server.
-.It Cm url-pattern = Qq Ar PATTERN
-Used with
-.Cm check-referer ,
-see
-.Xr merecat 8
-for more details.
-.It Cm username = Qq Ar NAME
-Set username to drop privileges to after startup.  Defaults to "nobody"
-which usually is defined on all UNIX systems.
-.It Cm virtual-host = Ar <true | false>
-Enable virtual hosting, disabled by default.  For more information on
-this, see
-.Xr merecat 8 .
-.It Cm user-agent-deny = Qq Ar PATTERN
-Wildcard pattern to deny access to illicit hammering bots.  When set a
-matching user-agent will receive a 403 for all its requests.  Use for
-instance
-.Qq **SemrushBot**
-or
-.Qq **SemrushBot**|**MJ12Bot**|**DotBot**
-to match multiple user-agents.
-.Pp
-The default is disabled, i.e. all user-agents are allowed.
 .It Cm trusted-proxy = { Qo Ar ADDRESS[/LEN] Qc , Ar ... Cm }
 Proxies in front of Merecat, by address or network, IPv4 or IPv6.  For
 instance
@@ -212,6 +190,29 @@ header is not used.  CGI programs always get it as
 .Ev HTTP_X_FORWARDED_FOR .
 .Pp
 The default is empty, no proxy is trusted.
+.It Cm url-pattern = Qq Ar PATTERN
+Used with
+.Cm check-referer ,
+see
+.Xr merecat 8
+for more details.
+.It Cm user-agent-deny = Qq Ar PATTERN
+Wildcard pattern to deny access to illicit hammering bots.  When set a
+matching user-agent will receive a 403 for all its requests.  Use for
+instance
+.Qq **SemrushBot**
+or
+.Qq **SemrushBot**|**MJ12Bot**|**DotBot**
+to match multiple user-agents.
+.Pp
+The default is disabled, i.e. all user-agents are allowed.
+.It Cm username = Qq Ar NAME
+Set username to drop privileges to after startup.  Defaults to "nobody"
+which usually is defined on all UNIX systems.
+.It Cm virtual-host = Ar <true | false>
+Enable virtual hosting, disabled by default.  For more information on
+this, see
+.Xr merecat 8 .
 .It Cm cgi Qo Ar PATTERN Qc Cm {
 Wildcard pattern for CGI programs, for instance
 .Qq **.cgi
@@ -296,8 +297,9 @@ See
 .Xr ssi 8
 for more information.
 .It Cm silent = Ar <true | false>
-This setting can be used to silence “[an error occurred while processing
-the directive]”, shown when an error occurrs during SSI processing.
+This setting can be used to silence
+.Qq [an error occurred while processing this directive] ,
+shown when an error occurs during SSI processing.
 Default disabled (false).
 .It Cm allow-exec = Ar <true | false>
 Enable the
@@ -317,7 +319,7 @@ is set.
 The default format of dates, a
 .Xr strftime 3
 string.  Default
-.Qq %a %b %e %T %Z %Y .
+.Qq %a %b %e \&%T %Z %Y .
 .It Cm sizefmt = Qq Ar <bytes | abbrev>
 The default format of file sizes.  Default
 .Qq bytes .
@@ -349,7 +351,7 @@ and a list of only those turns the older protocols off.  The default
 covers both TLSv1.3 (new ciphersuite) and older cipher list:
 .Bd -unfilled -offset indent
 TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256: \\
-HIGH:!aNULL:!kRSA:!PSK:!SRP:!MD5:!RC4:!SHA1:!DHE-RSA-CAMELLIA256-SHA:             \\
+HIGH:!aNULL:!kRSA:!PSK:!SRP:!MD5:!RC4:!SHA1:!DHE-RSA-CAMELLIA256-SHA:       \\
 !DHE-RSA-CAMELLIA128-SHA:!ECDHE-RSA-CHACHA20-POLY1305:                      \\
 !DHE-RSA-CHACHA20-POLY1305:!DHE-RSA-AES256-CCM8:!DHE-RSA-AES256-CCM:        \\
 !DHE-RSA-AES128-CCM8:!DHE-RSA-AES128-CCM

@@ -121,24 +121,10 @@
       key of a server are read before the chroot, and the host names of its
       backends are looked up then, so those need not be in it. Disabled by
       default.</dd>
-  <dt id="max-connections"><a class="permalink" href="#max-connections"><code class="Cm">max-connections
-    =</code></a> <var class="Ar">NUM</var></dt>
-  <dd>Maximum number of simultaneous client connections, default
-      <var class="Ar">1024</var>. Each connection costs one file descriptor, two
-      while it is proxied to a backend, and at startup
-      <code class="Nm">merecat</code> raises its own
-      <code class="Cm">RLIMIT_NOFILE</code> to match rather than claiming every
-      descriptor the hard limit allows. Sizing the connection table this way
-      keeps the resident memory of an idle server at a few MiB.
-    <p class="Pp">When the hard limit cannot cover the request, the number of
-        connections is reduced to fit and a warning is logged at startup.
-        Running under systemd the ceiling comes from
-        <code class="Cm">LimitNOFILE</code> in the unit file.</p>
-  </dd>
   <dt id="compression-level"><a class="permalink" href="#compression-level"><code class="Cm">compression-level
     =</code></a> <var class="Ar">-1..9</var></dt>
   <dd>Control the compression level of the built-in Apache-like mod_deflate. The
-      default value is -1, which gives a reasonable compromize between speed and
+      default value is -1, which gives a reasonable compromise between speed and
       compression. To disable compression set this to <var class="Ar">0</var>
       and to get maximum compression, <var class="Ar">9</var>.
     <p class="Pp">The default setting, <var class="Ar">-1</var>, means all
@@ -168,7 +154,8 @@
   <dt id="hostname"><a class="permalink" href="#hostname"><code class="Cm">hostname
     =</code></a> <var class="Ar">HOSTNAME</var></dt>
   <dd>The hostname to bind to when multihoming. For more details on this, see
-      below discussion.</dd>
+      the section on multihoming in
+      <a class="Xr" href="merecat.8.html">merecat(8)</a>.</dd>
   <dt id="list-dotfiles"><a class="permalink" href="#list-dotfiles"><code class="Cm">list-dotfiles
     =</code></a> <var class="Ar">&lt;true</var> |
     <var class="Ar">false&gt;</var></dt>
@@ -186,33 +173,25 @@
       disables browser caching: <code class="Nm">merecat</code> then replies
       with &quot;Cache-Control: no-cache,no-store&quot; and no
       &quot;ETag:&quot;.</dd>
+  <dt id="max-connections"><a class="permalink" href="#max-connections"><code class="Cm">max-connections
+    =</code></a> <var class="Ar">NUM</var></dt>
+  <dd>Maximum number of simultaneous client connections, default
+      <var class="Ar">1024</var>. Each connection costs one file descriptor, two
+      while it is proxied to a backend, and at startup
+      <code class="Nm">merecat</code> raises its own
+      <code class="Cm">RLIMIT_NOFILE</code> to match rather than claiming every
+      descriptor the hard limit allows. Sizing the connection table this way
+      keeps the resident memory of an idle server at a few MiB.
+    <p class="Pp">When the hard limit cannot cover the request, the number of
+        connections is reduced to fit and a warning is logged at startup.
+        Running under systemd the ceiling comes from
+        <code class="Cm">LimitNOFILE</code> in the unit file.</p>
+  </dd>
   <dt id="port"><a class="permalink" href="#port"><code class="Cm">port
     =</code></a> <var class="Ar">PORT</var></dt>
   <dd>The web server Internet port to listen to, defaults to 80, or 443 when
       HTTPS is enabled. See the <code class="Cm">ssl</code> section below for
       more on configuring an HTTPS server.</dd>
-  <dt id="url-pattern"><a class="permalink" href="#url-pattern"><code class="Cm">url-pattern
-    =</code></a> &quot;<var class="Ar">PATTERN</var>&quot;</dt>
-  <dd>Used with <code class="Cm">check-referer</code>, see
-      <a class="Xr" href="merecat.8.html">merecat(8)</a> for more details.</dd>
-  <dt id="username"><a class="permalink" href="#username"><code class="Cm">username
-    =</code></a> &quot;<var class="Ar">NAME</var>&quot;</dt>
-  <dd>Set username to drop privileges to after startup. Defaults to
-      &quot;nobody&quot; which usually is defined on all UNIX systems.</dd>
-  <dt id="virtual-host"><a class="permalink" href="#virtual-host"><code class="Cm">virtual-host
-    =</code></a> <var class="Ar">&lt;true</var> |
-    <var class="Ar">false&gt;</var></dt>
-  <dd>Enable virtual hosting, disabled by default. For more information on this,
-      see <a class="Xr" href="merecat.8.html">merecat(8)</a>.</dd>
-  <dt id="user-agent-deny"><a class="permalink" href="#user-agent-deny"><code class="Cm">user-agent-deny
-    =</code></a> &quot;<var class="Ar">PATTERN</var>&quot;</dt>
-  <dd>Wildcard pattern to deny access to illicit hammering bots. When set a
-      matching user-agent will receive a 403 for all its requests. Use for
-      instance &quot;**SemrushBot**&quot; or
-      &quot;**SemrushBot**|**MJ12Bot**|**DotBot**&quot; to match multiple
-      user-agents.
-    <p class="Pp">The default is disabled, i.e. all user-agents are allowed.</p>
-  </dd>
   <dt id="trusted-proxy"><a class="permalink" href="#trusted-proxy"><code class="Cm">trusted-proxy
     = {</code></a> &quot;<var class="Ar">ADDRESS[/LEN]</var>&quot;,
     <var class="Ar">...</var> <code class="Cm">}</code></dt>
@@ -231,6 +210,28 @@
         <code class="Ev">HTTP_X_FORWARDED_FOR</code>.</p>
     <p class="Pp">The default is empty, no proxy is trusted.</p>
   </dd>
+  <dt id="url-pattern"><a class="permalink" href="#url-pattern"><code class="Cm">url-pattern
+    =</code></a> &quot;<var class="Ar">PATTERN</var>&quot;</dt>
+  <dd>Used with <code class="Cm">check-referer</code>, see
+      <a class="Xr" href="merecat.8.html">merecat(8)</a> for more details.</dd>
+  <dt id="user-agent-deny"><a class="permalink" href="#user-agent-deny"><code class="Cm">user-agent-deny
+    =</code></a> &quot;<var class="Ar">PATTERN</var>&quot;</dt>
+  <dd>Wildcard pattern to deny access to illicit hammering bots. When set a
+      matching user-agent will receive a 403 for all its requests. Use for
+      instance &quot;**SemrushBot**&quot; or
+      &quot;**SemrushBot**|**MJ12Bot**|**DotBot**&quot; to match multiple
+      user-agents.
+    <p class="Pp">The default is disabled, i.e. all user-agents are allowed.</p>
+  </dd>
+  <dt id="username"><a class="permalink" href="#username"><code class="Cm">username
+    =</code></a> &quot;<var class="Ar">NAME</var>&quot;</dt>
+  <dd>Set username to drop privileges to after startup. Defaults to
+      &quot;nobody&quot; which usually is defined on all UNIX systems.</dd>
+  <dt id="virtual-host"><a class="permalink" href="#virtual-host"><code class="Cm">virtual-host
+    =</code></a> <var class="Ar">&lt;true</var> |
+    <var class="Ar">false&gt;</var></dt>
+  <dd>Enable virtual hosting, disabled by default. For more information on this,
+      see <a class="Xr" href="merecat.8.html">merecat(8)</a>.</dd>
   <dt id="cgi"><a class="permalink" href="#cgi"><code class="Cm">cgi</code></a>
     &quot;<var class="Ar">PATTERN</var>&quot; <code class="Cm">{</code></dt>
   <dd>Wildcard pattern for CGI programs, for instance &quot;**.cgi&quot; or
@@ -320,8 +321,8 @@ exec /usr/lib/git-core/git-http-backend</pre>
       <dt id="silent"><a class="permalink" href="#silent"><code class="Cm">silent
         =</code></a> <var class="Ar">&lt;true</var> |
         <var class="Ar">false&gt;</var></dt>
-      <dd>This setting can be used to silence &#x201C;[an error occurred while
-          processing the directive]&#x201D;, shown when an error occurrs during
+      <dd>This setting can be used to silence &quot;[an error occurred while
+          processing this directive]&quot;, shown when an error occurs during
           SSI processing. Default disabled (false).</dd>
       <dt id="allow-exec"><a class="permalink" href="#allow-exec"><code class="Cm">allow-exec
         =</code></a> <var class="Ar">&lt;true</var> |
@@ -379,7 +380,7 @@ exec /usr/lib/git-core/git-http-backend</pre>
           both TLSv1.3 (new ciphersuite) and older cipher list:
         <div class="Bd Pp Bd-indent">
         <pre>TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256: \
-HIGH:!aNULL:!kRSA:!PSK:!SRP:!MD5:!RC4:!SHA1:!DHE-RSA-CAMELLIA256-SHA:             \
+HIGH:!aNULL:!kRSA:!PSK:!SRP:!MD5:!RC4:!SHA1:!DHE-RSA-CAMELLIA256-SHA:       \
 !DHE-RSA-CAMELLIA128-SHA:!ECDHE-RSA-CHACHA20-POLY1305:                      \
 !DHE-RSA-CHACHA20-POLY1305:!DHE-RSA-AES256-CCM8:!DHE-RSA-AES256-CCM:        \
 !DHE-RSA-AES128-CCM8:!DHE-RSA-AES128-CCM</pre>
@@ -707,7 +708,7 @@ HIGH:!aNULL:!kRSA:!PSK:!SRP:!MD5:!RC4:!SHA1:!DHE-RSA-CAMELLIA256-SHA:           
 </div>
 <table class="foot">
   <tr>
-    <td class="foot-date">December 25, 2026</td>
+    <td class="foot-date">December 31, 2026</td>
     <td class="foot-os">merecat (3.00)</td>
   </tr>
 </table>
