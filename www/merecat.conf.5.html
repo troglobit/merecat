@@ -282,10 +282,11 @@ exec /usr/lib/git-core/git-http-backend</pre>
   <dd style="width: auto;">&#x00A0;</dd>
   <dt id="php"><a class="permalink" href="#php"><code class="Cm">php</code></a>
     &quot;<var class="Ar">PATTERN</var>&quot; <code class="Cm">{</code></dt>
-  <dd>Wildcard pattern for PHP scripts, for instance &quot;**.php*&quot; or
-      &quot;**.php5*|**.php4*|**.php*&quot;. Notice the trailing
-      <code class="Cm">*</code>, it is very important otherwise any HTTP GET
-      request with arguments will fail.
+  <dd>Wildcard pattern for PHP scripts, for instance &quot;**.php&quot; or
+      &quot;**.php5|**.php4|**.php&quot;. The pattern is matched against the
+      name of the file, without any arguments of the request, so it should end
+      with the extension. A trailing <code class="Cm">*</code> would also run
+      files like <span class="Pa">upload.php.jpg</span>.
     <p class="Pp"></p>
     <div class="Bd-indent">
     <dl class="Bl-tag Bl-compact">

@@ -262,13 +262,15 @@ Install the wrapper as the CGI entry point instead of the program itself.
 .It Cm }
 .It Cm php Qo Ar PATTERN Qc Cm {
 Wildcard pattern for PHP scripts, for instance
-.Qq **.php*
+.Qq **.php
 or
-.Qq **.php5*|**.php4*|**.php* .
-Notice the trailing
-.Cm * ,
-it is very important otherwise any HTTP GET request with arguments will
-fail.
+.Qq **.php5|**.php4|**.php .
+The pattern is matched against the name of the file, without any
+arguments of the request, so it should end with the extension.  A
+trailing
+.Cm *
+would also run files like
+.Pa upload.php.jpg .
 .Pp
 .Bl -tag -offset "" -compact
 .It Cm enabled = Ar <true | false>
