@@ -218,7 +218,7 @@ int stats_simultaneous;
 /* Configured by conf_srv(), or globals if no .conf support */
 static struct srv srvtab[MAX_SERVERS];
 
-static volatile int got_hup, got_bus, got_usr1, watchdog_flag;
+static volatile int got_hup, got_bus, got_usr1, got_usr2, watchdog_flag;
 
 /* Where to go when a file we are sending is no longer all there */
 static sigjmp_buf bus_env;
@@ -2303,10 +2303,9 @@ static void handle_chld(int signo)
 				continue;
 
 			/* ECHILD shouldn't happen with the WNOHANG option,
-			** but with some kernels it does anyway.  Ignore it.
+			** but with some kernels it does anyway.  Ignore it,
+			** and the log is not for a signal handler to write.
 			*/
-			if (errno != ECHILD)
-				syslog(LOG_ERR, "child wait: %s", strerror(errno));
 			break;
 		}
 
@@ -2392,12 +2391,8 @@ static void handle_usr1(int signo)
 /* SIGUSR2 says to generate the stats syslogs immediately. */
 static void handle_usr2(int signo)
 {
-	const int oerrno = errno;
-
-	logstats(NULL);
-
-	/* Restore previous errno. */
-	errno = oerrno;
+	/* Just set a flag, the log is not for a signal handler to write */
+	got_usr2 = 1;
 }
 
 
@@ -2456,6 +2451,7 @@ static void init_signals(void)
 	got_bus = 0;
 	got_hup = 0;
 	got_usr1 = 0;
+	got_usr2 = 0;
 	watchdog_flag = 0;
 	alarm(OCCASIONAL_TIME * 3);
 }
@@ -2971,6 +2967,20 @@ int main(int argc, char **argv)
 		if (got_hup)
 			got_hup = 0;
 
+		/* A signal gets us here at once, out of the wait below */
+		if (got_usr1) {
+			loglevel = loglevel + dbglevel;
+			dbglevel = loglevel - dbglevel;
+			loglevel = loglevel - dbglevel;
+			setlogmask(LOG_UPTO(loglevel));
+			got_usr1 = 0;
+		}
+
+		if (got_usr2) {
+			logstats(NULL);
+			got_usr2 = 0;
+		}
+
 		/* Do the fd watch. */
 		lap++;
 		num_ready = fdwatch(tmr_mstimeout(&tv));
@@ -3088,14 +3098,6 @@ int main(int argc, char **argv)
 			}
 		}
 		tmr_run(&tv);
-
-		if (got_usr1) {
-			loglevel = loglevel + dbglevel;
-			dbglevel = loglevel - dbglevel;
-			loglevel = loglevel - dbglevel;
-			setlogmask(LOG_UPTO(loglevel));
-			got_usr1 = 0;
-		}
 
 		/* From handle_send()/writev; see handle_sigbus(). */
 		if (got_bus) {
