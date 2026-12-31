@@ -219,6 +219,7 @@ int stats_simultaneous;
 static struct srv srvtab[MAX_SERVERS];
 
 static volatile int got_hup, got_bus, got_usr1, got_usr2, watchdog_flag;
+static int no_wait;		/* A timer is due at once, the main loop is not to wait for events */
 
 /* Where to go when a file we are sending is no longer all there */
 static sigjmp_buf bus_env;
@@ -588,8 +589,26 @@ static void linger_clear_connection(arg_t arg, struct timeval *now)
 }
 
 
+static int handle_request(connecttab *c, struct timeval *tv);
+static void handle_read(connecttab *c, struct timeval *tv);
+
+/* The next request on a kept connection was here before we asked */
+static void handle_pipelined(arg_t arg, struct timeval *now)
+{
+	connecttab *c = arg.p;
+
+	/* Whoever has the slot now may not be who we came for */
+	if (c->conn_state != CNST_READING || !c->hc || !c->hc->read_idx)
+		return;
+
+	if (handle_request(c, now) && httpd_ssl_pending(c->hc))
+		handle_read(c, now);
+}
+
 static void clear_connection(connecttab *c, struct timeval *tv)
 {
+	char *next = NULL;
+	size_t rest = 0;
 	arg_t arg;
 
 	if (c->wakeup_timer) {
@@ -646,6 +665,14 @@ static void clear_connection(connecttab *c, struct timeval *tv)
 		clear_throttles(c, tv);
 		c->numtnums = 0;
 
+		/* The client may have sent its next request already */
+		if (c->hc->read_idx > c->hc->checked_idx) {
+			rest = c->hc->read_idx - c->hc->checked_idx;
+			next = malloc(rest);
+			if (next)
+				memcpy(next, &c->hc->read_buf[c->hc->checked_idx], rest);
+		}
+
 		/* release httpd_conn auxiliary memory and any proxy state */
 		httpd_destroy_conn(c->hc);
 		proxy_release(c);
@@ -653,6 +680,22 @@ static void clear_connection(connecttab *c, struct timeval *tv)
 		/* reinitialize httpd_conn */
 		httpd_init_conn_mem(c->hc);
 		httpd_init_conn_content(c->hc);
+
+		/* Nothing on the socket will tell us about it, so look at
+		** it the next lap.  Not from here, our caller is not done.
+		*/
+		if (next) {
+			httpd_realloc_str(&c->hc->read_buf, &c->hc->read_size, rest);
+			memcpy(c->hc->read_buf, next, rest);
+			c->hc->read_idx = rest;
+			free(next);
+
+			if (!tmr_create(tv, handle_pipelined, arg, 0, 0)) {
+				syslog(LOG_CRIT, "tmr_create(handle_pipelined) failed");
+				exit(1);
+			}
+			no_wait = 1;
+		}
 
 		/* Reset the connection file descriptor to no-delay mode. */
 		(void)httpd_set_ndelay(c->hc->conn_fd);
@@ -1704,6 +1747,19 @@ again:
 	hc->read_idx += sz;
 	c->active_at = tv->tv_sec;
 
+	/* Data buffered in the SSL object never signals the fd */
+	if (handle_request(c, tv) && httpd_ssl_pending(hc))
+		goto again;
+}
+
+/*
+** See if what we have read so far is a request, and get going with it
+** if so.  Returns 1 when there is more of it to wait for.
+*/
+static int handle_request(connecttab *c, struct timeval *tv)
+{
+	struct http_conn *hc = c->hc;
+
 	/* A kept connection is idle no more.  What it asks for now may
 	** well take longer than we would have waited for it to ask.
 	*/
@@ -1715,15 +1771,12 @@ again:
 	/* Do we have a complete request yet? */
 	switch (httpd_got_request(hc)) {
 	case GR_NO_REQUEST:
-		/* Data buffered in the SSL object never signals the fd */
-		if (httpd_ssl_pending(hc))
-			goto again;
-		return;
+		return 1;
 
 	case GR_BAD_REQUEST:
 //		httpd_send_err(hc, 400, httpd_err400title, "", httpd_err400form, "");
 		finish_connection(c, tv);
-		return;
+		return 0;
 	}
 
 	/* Must tell libhttpd if we can deflate files */
@@ -1736,14 +1789,14 @@ again:
 	/* Yes.  Try parsing and resolving it. */
 	if (httpd_parse_request(hc) < 0) {
 		finish_connection(c, tv);
-		return;
+		return 0;
 	}
 
 	/* Check the throttle table */
 	if (!check_throttles(c)) {
 		httpd_send_err(hc, 503, httpd_err503title, "", httpd_err503form, hc->encodedurl);
 		finish_connection(c, tv);
-		return;
+		return 0;
 	}
 
 	/* Check for a proxy-pass rule before trying to serve a local file */
@@ -1753,7 +1806,7 @@ again:
 		if (pr) {
 			if (httpd_proxy_access(hc)) {
 				finish_connection(c, tv);
-				return;
+				return 0;
 			}
 
 			c->proxy_rule = pr;
@@ -1764,19 +1817,19 @@ again:
 					httpd_send_err(hc, 413, httpd_err413title, "",
 						       httpd_err413form, hc->encodedurl);
 					finish_connection(c, tv);
-					return;
+					return 0;
 				}
 				if (hc->read_idx - hc->checked_idx < hc->contentlength) {
 					httpd_realloc_read_buf(hc, hc->checked_idx + hc->contentlength);
 					c->conn_state = CNST_PROXY_BODY;
 					if (httpd_ssl_pending(hc))
 						handle_proxy_body(c, tv);
-					return;
+					return 0;
 				}
 			}
 
 			proxy_start(c, tv);
-			return;
+			return 0;
 		}
 	}
 
@@ -1784,7 +1837,7 @@ again:
 	if (httpd_start_request(hc, tv) < 0) {
 		/* Something went wrong.  Close down the connection. */
 		finish_connection(c, tv);
-		return;
+		return 0;
 	}
 
 	/* Fill in end_byte_index. */
@@ -1807,13 +1860,13 @@ again:
 		c->next_byte_index = hc->bytes_sent;
 
 		finish_connection(c, tv);
-		return;
+		return 0;
 	}
 
 	if (c->next_byte_index >= c->end_byte_index) {
 		/* There's nothing to send. */
 		finish_connection(c, tv);
-		return;
+		return 0;
 	}
 
 	/* Cool, we have a valid connection and a file to send to it. */
@@ -1875,6 +1928,8 @@ again:
 
 	fdwatch_del_fd(hc->conn_fd);
 	fdwatch_add_fd(hc->conn_fd, c, FDW_WRITE);
+
+	return 0;
 }
 
 
@@ -2991,7 +3046,8 @@ int main(int argc, char **argv)
 
 		/* Do the fd watch. */
 		lap++;
-		num_ready = fdwatch(tmr_mstimeout(&tv));
+		num_ready = fdwatch(no_wait ? 0 : tmr_mstimeout(&tv));
+		no_wait = 0;
 		if (num_ready < 0) {
 			if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)
 				continue;	/* try again */

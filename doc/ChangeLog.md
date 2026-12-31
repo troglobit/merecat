@@ -379,6 +379,9 @@ compression using zlib.
 - Fix `SIGUSR1` and `SIGUSR2` taking effect first with the next
   request, and the statistics being logged from inside the signal
   handler
+- Fix pipelined requests getting no reply.  When a client sent its
+  next request before the reply to the first, the server dropped it
+  and the client was left waiting
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled
