@@ -4528,12 +4528,14 @@ static char **make_envp(struct http_conn *hc)
 		else
 			dedot = hc->expnfilename;
 
-		if (hc->expnfilename[0] == '/')
-			snprintf(buf, sizeof(buf), "%s", dedot);
-		else
-			snprintf(buf, sizeof(buf), "%s%s", hc->hs->cwd, dedot);
+		if (hc->expnfilename[0] == '/') {
+			envp[envn++] = build_env("SCRIPT_FILENAME=%s", dedot);
+		} else {
+			char path[strlen(hc->hs->cwd) + strlen(dedot) + 1];
 
-		envp[envn++] = build_env("SCRIPT_FILENAME=%s", buf);
+			snprintf(path, sizeof(path), "%s%s", hc->hs->cwd, dedot);
+			envp[envn++] = build_env("SCRIPT_FILENAME=%s", path);
+		}
 
 		/* See more about this at https://php.net/security.cgi-bin */
 		envp[envn++] = build_env("REDIRECT_STATUS=%s", "1");
