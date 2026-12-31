@@ -5275,6 +5275,20 @@ static int cgi(struct http_conn *hc)
  * CGI pattern, taking into account if the filename is prefixed with
  * a VHOST.
  */
+/* The file we are to send, without the directory of its host.  That is
+** how patterns are written, for the URL.
+*/
+static char *skip_hostdir(struct http_conn *hc)
+{
+	size_t len = strlen(hc->hostdir);
+	char *fn = hc->expnfilename;
+
+	if (len > 0 && !strncmp(fn, hc->hostdir, len) && fn[len] == '/')
+		return &fn[len + 1];
+
+	return fn;
+}
+
 static int is_cgi(struct http_conn *hc)
 {
 	char *fn;
@@ -5282,17 +5296,8 @@ static int is_cgi(struct http_conn *hc)
 	assert(hc);
 	assert(hc->hs);
 
-	fn = hc->expnfilename;
-	if (hc->hostdir[0] != '\0') {
-		int len;
-		char buf[256];
-
-		len = snprintf(buf, sizeof(buf), "%s/**", hc->hostdir) - 2;
-		if (match(buf, fn))
-			fn += len;
-	}
-
 	/* With the hostdir prefix out of the way we can match CGI patterns */
+	fn = skip_hostdir(hc);
 	if (hc->hs->cgi_pattern && match(hc->hs->cgi_pattern, fn))
 		return 1;
 
@@ -5755,25 +5760,17 @@ static int check_referer(struct http_conn *hc)
 }
 
 
-/* Returns 1 if ok to serve the url, 0 if not. */
 /* The URL may be for what it names, or for what it led us to: the
 ** index file of a directory, say.
 */
 static int referer_url(struct http_conn *hc)
 {
-	size_t len = strlen(hc->hostdir);
-	char *fn = hc->expnfilename;
-
-	if (match(hc->hs->url_pattern, hc->origfilename) || match(hc->hs->url_pattern, fn))
-		return 1;
-
-	/* A pattern is written for the URL, without the directory of the host */
-	if (len > 0 && !strncmp(fn, hc->hostdir, len) && fn[len] == '/')
-		return match(hc->hs->url_pattern, &fn[len + 1]);
-
-	return 0;
+	return match(hc->hs->url_pattern, hc->origfilename) ||
+	       match(hc->hs->url_pattern, hc->expnfilename) ||
+	       match(hc->hs->url_pattern, skip_hostdir(hc));
 }
 
+/* Returns 1 if ok to serve the url, 0 if not. */
 static int really_check_referer(struct http_conn *hc)
 {
 	struct httpd *hs;
