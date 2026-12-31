@@ -2111,7 +2111,7 @@ static void handle_send(connecttab *c, struct timeval *tv)
 			** and set up pointers so next zlib output goes
 			** to where we left off */
 			/* this can be optimized by using a looping buffer thing */
-			memcpy(c->zs_output_head, c->zs_output_head + sz, ZLIB_OUTPUT_BUF_SIZE - sz + 8);
+			memmove(c->zs_output_head, c->zs_output_head + sz, ZLIB_OUTPUT_BUF_SIZE - sz + 8);
 			c->zs.next_out -= sz;
 			c->zs.avail_out = sz;
 		}

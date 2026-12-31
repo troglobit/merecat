@@ -4183,10 +4183,10 @@ static int child_ls_read_names(struct http_conn *hc, DIR *dirp, FILE *fp, int on
 				goto fallback;
 			}
 
+			free(path);
 			if (!(st.st_mode & (S_IROTH | S_IXOTH)))
 				continue;
 
-			free(path);
 			if (onlydir && !S_ISDIR(st.st_mode))
 				continue;
 			if (!onlydir && S_ISDIR(st.st_mode))
