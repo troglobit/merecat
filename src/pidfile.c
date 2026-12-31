@@ -35,6 +35,7 @@
 #include <sys/time.h>		/* utimensat() on *BSD */
 #include <sys/types.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -53,6 +54,7 @@ pidfile(const char *basename)
 {
 	int save_errno;
 	int atexit_already;
+	int fd;
 	pid_t pid;
 	FILE *f;
 
@@ -81,8 +83,13 @@ pidfile(const char *basename)
 			return (-1);
 	}
 
-	if ((f = fopen(pidfile_path, "w")) == NULL) {
+	/* Written as root, in a directory that may belong to someone
+	 * else: never through a link they have put there */
+	fd = open(pidfile_path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0644);
+	if (fd == -1 || (f = fdopen(fd, "w")) == NULL) {
 		save_errno = errno;
+		if (fd != -1)
+			close(fd);
 		free(pidfile_path);
 		pidfile_path = NULL;
 		errno = save_errno;
