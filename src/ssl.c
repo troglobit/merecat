@@ -83,7 +83,8 @@ static int proto_to_version(char *proto)
 
 static void append(char *str, const char *c, size_t len)
 {
-	if (strlen(str) + strlen(c) + 1 >= len)
+	/* Room for the separator, if any, and the NUL */
+	if (strlen(str) + !!str[0] + strlen(c) + 1 > len)
 		return;
 
 	if (str[0])
@@ -291,21 +292,26 @@ void *httpd_ssl_init(char *cert, char *key, char *dhparm, char *proto, char *cip
 	}
 
 	if (ciphers) {
-		int ok = 1, any = 0;
+		int ok;
 
-		/* Each half that is given has to be usable, one is not enough */
+		/* The ciphers are the ones listed and no others.  With none
+		** for TLSv1.3, or none for the older protocols, OpenSSL has
+		** defaults of its own, so that end is closed instead.
+		*/
 		split_ciphers(ciphers, &list, &suite);
-		if (list && list[0]) {
-			ok &= SSL_CTX_set_cipher_list(ctx, list) == 1;
-			any = 1;
-		}
-		if (suite && suite[0]) {
-			ok &= SSL_CTX_set_ciphersuites(ctx, suite) == 1;
-			any = 1;
-		}
+		ok = list && suite && (list[0] || suite[0]);
+		if (ok && list[0])
+			ok = SSL_CTX_set_cipher_list(ctx, list) == 1;
+		else if (ok)
+			ok = SSL_CTX_set_min_proto_version(ctx, MAX(min_version, TLS1_3_VERSION)) == 1;
+		if (ok && suite[0])
+			ok = SSL_CTX_set_ciphersuites(ctx, suite) == 1;
+		else if (ok)
+			ok = min_version < TLS1_3_VERSION &&
+			     SSL_CTX_set_max_proto_version(ctx, TLS1_2_VERSION) == 1;
 		free(list);
 		free(suite);
-		if (!ok || !any) {
+		if (!ok) {
 			syslog(LOG_ERR, "Invalid SSL ciphers '%s'", ciphers);
 			goto error;
 		}

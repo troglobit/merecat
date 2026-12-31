@@ -365,8 +365,11 @@ exec /usr/lib/git-core/git-http-backend</pre>
         =</code></a> &quot;<var class="Ar">CIPHERS</var>&quot;</dt>
       <dd>The preferred list of ciphers the server supports. For a list of
           available ciphers, see the
-          <a class="Xr" href="ciphers.1.html">ciphers(1)</a> man page. The
-          default covers both TLSv1.3 (new ciphersuite) and older cipher list:
+          <a class="Xr" href="ciphers.1.html">ciphers(1)</a> man page. Only the
+          ciphers listed are used: a list without any of the TLSv1.3
+          ciphersuites, the names with an underscore, turns TLSv1.3 off, and a
+          list of only those turns the older protocols off. The default covers
+          both TLSv1.3 (new ciphersuite) and older cipher list:
         <div class="Bd Pp Bd-indent">
         <pre>TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256: \
 HIGH:!aNULL:!kRSA:!PSK:!SRP:!MD5:!RC4:!SHA1:!DHE-RSA-CAMELLIA256-SHA:             \

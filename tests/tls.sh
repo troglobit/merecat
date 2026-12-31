@@ -37,6 +37,24 @@ server secure {
         keyfile  = "$PWD/tls/key.pem"
     }
 }
+
+server older {
+    port = 8096
+    ssl {
+        ciphers  = "ECDHE-RSA-AES256-GCM-SHA384"
+        certfile = "$PWD/tls/cert.pem"
+        keyfile  = "$PWD/tls/key.pem"
+    }
+}
+
+server newer {
+    port = 8100
+    ssl {
+        ciphers  = "TLS_AES_256_GCM_SHA384"
+        certfile = "$PWD/tls/cert.pem"
+        keyfile  = "$PWD/tls/key.pem"
+    }
+}
 CONF
 
 ../src/merecat -f tls.conf -n tls 2> tls.err &
@@ -58,6 +76,12 @@ curl -sk --max-time 10 $URL/cgi-bin/echo.cgi | grep '^method=GET'
 
 # The program is told that the request came encrypted
 curl -sk --max-time 10 $URL/cgi-bin/echo.cgi | grep '^https=on$'
+
+# Only the ciphers in the .conf file, not those OpenSSL would add
+curl -sk --tls-max 1.2 --max-time 10 https://127.0.0.1:8096/index.html | grep '^tls-index$'
+! curl -sk --tlsv1.3 --max-time 10 https://127.0.0.1:8096/index.html
+curl -sk --tlsv1.3 --max-time 10 https://127.0.0.1:8100/index.html | grep '^tls-index$'
+! curl -sk --tls-max 1.2 --max-time 10 https://127.0.0.1:8100/index.html
 
 # Nothing older than TLSv1.2 unless the .conf file asks for it
 ! curl -sk --tlsv1.1 --tls-max 1.1 --max-time 10 $URL/index.html

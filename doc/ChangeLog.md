@@ -363,6 +363,9 @@ compression using zlib.
 - Proxy: fix reply cut short when one of several `proxy-redirect`
   rewrites did not fit, and a backend reply with an empty `Content-
   Length` being read past its headers
+- Use only the `ciphers` that are listed.  A lone cipher was dropped,
+  and a list for TLSv1.3 only, or for the older protocols only, had
+  the defaults of OpenSSL added for the other
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled
