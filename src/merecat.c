@@ -2310,6 +2310,8 @@ static void handle_chld(int signo)
 			break;
 		}
 
+		httpd_cgi_reaped(pid);
+
 		/* Decrement CGI count.  Ignore PID from any CGI children */
 		LIST_FOREACH(server, server_list) {
 			if (!httpd_cgi_untrack(server, pid))

@@ -3981,29 +3981,99 @@ static void figure_mime(struct http_conn *hc)
 }
 
 
+/*
+** The CGI programs we wait for, so the timers that stop a slow one can
+** tell if it is still around.  Its pid may be that of someone else by
+** then.  Only gone is set from the SIGCHLD handler, the list itself is
+** changed with the signal blocked.
+*/
+struct cgi_proc {
+	struct cgi_proc      *next;
+	pid_t                 pid;
+	volatile sig_atomic_t gone;
+};
+
+static struct cgi_proc *cgi_procs;
+
+static void block_sigchld(sigset_t *old)
+{
+	sigset_t set;
+
+	sigemptyset(&set);
+	sigaddset(&set, SIGCHLD);
+	sigprocmask(SIG_BLOCK, &set, old);
+}
+
+static struct cgi_proc *cgi_proc_add(pid_t pid)
+{
+	struct cgi_proc *cp = calloc(1, sizeof(*cp));
+
+	if (cp) {
+		cp->pid   = pid;
+		cp->next  = cgi_procs;
+		cgi_procs = cp;
+	}
+
+	return cp;
+}
+
+static void cgi_proc_del(struct cgi_proc *cp)
+{
+	struct cgi_proc **p;
+	sigset_t old;
+
+	block_sigchld(&old);
+	for (p = &cgi_procs; *p; p = &(*p)->next) {
+		if (*p == cp) {
+			*p = cp->next;
+			break;
+		}
+	}
+	sigprocmask(SIG_SETMASK, &old, NULL);
+	free(cp);
+}
+
+/* Called from the SIGCHLD handler, for every child it has reaped */
+void httpd_cgi_reaped(pid_t pid)
+{
+	struct cgi_proc *cp;
+
+	for (cp = cgi_procs; cp; cp = cp->next) {
+		if (cp->pid == pid && !cp->gone) {
+			cp->gone = 1;
+			break;
+		}
+	}
+}
+
 #ifdef CGI_TIMELIMIT
+/* The program runs in a process group of its own, with its helpers */
 static void cgi_kill2(arg_t arg, struct timeval *now)
 {
-	pid_t pid;
+	struct cgi_proc *cp = arg.p;
 
-	pid = (pid_t)arg.i;
-	if (kill(pid, SIGKILL) == 0)
-		syslog(LOG_ERR, "hard-killed CGI process %d", pid);
+	/* What the program started may still be there when it is not,
+	** and with it the group.
+	*/
+	if (kill(-cp->pid, SIGKILL) == 0)
+		syslog(LOG_ERR, "hard-killed CGI process %d", cp->pid);
+	cgi_proc_del(cp);
 }
 
 static void cgi_kill(arg_t arg, struct timeval *now)
 {
-	pid_t pid;
+	struct cgi_proc *cp = arg.p;
 
-	pid = (pid_t)arg.i;
-	if (kill(pid, SIGINT) == 0) {
-		syslog(LOG_ERR, "killed CGI process %d", pid);
+	if (!cp->gone && kill(-cp->pid, SIGINT) == 0) {
+		syslog(LOG_ERR, "killed CGI process %d", cp->pid);
 		/* In case this isn't enough, schedule an uncatchable kill. */
 		if (!tmr_create(now, cgi_kill2, arg, 5 * 1000L, 0)) {
 			syslog(LOG_CRIT, "tmr_create(cgi_kill2) failed");
 			exit(1);
 		}
+		return;
 	}
+	cgi_proc_del(cp);
 }
 #endif /* CGI_TIMELIMIT */
 
@@ -5008,6 +5078,14 @@ static void cgi_child(struct http_conn *hc)
 	char *binary;
 	char *directory;
 
+	/* A group of our own, for the program and its helpers, so the
+	** server can stop all of it when it takes too long.  They are
+	** to die from that, not note it like the server does.
+	*/
+	setpgid(0, 0);
+	signal(SIGINT, SIG_DFL);
+	signal(SIGTERM, SIG_DFL);
+
 	/* Unset close-on-exec flag for this socket.  This actually shouldn't
 	** be necessary, according to POSIX a dup()'d file descriptor does
 	** *not* inherit the close-on-exec flag, its flag is always clear.
@@ -5232,6 +5310,7 @@ int httpd_cgi_untrack(struct httpd *hs, pid_t pid)
 
 static int cgi(struct http_conn *hc)
 {
+	sigset_t mask;
 	arg_t arg;
 	int pid;
 
@@ -5246,8 +5325,14 @@ static int cgi(struct http_conn *hc)
 	}
 
 	(void)httpd_clear_ndelay(hc->conn_fd);
+
+	/* A program that is done at once must not be reaped before we
+	** have it in our books, it would stay there forever.
+	*/
+	block_sigchld(&mask);
 	pid = fork();
 	if (pid < 0) {
+		sigprocmask(SIG_SETMASK, &mask, NULL);
 		syslog(LOG_ERR, "fork: %s", strerror(errno));
 		httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
 		return -1;
@@ -5255,23 +5340,31 @@ static int cgi(struct http_conn *hc)
 	if (pid == 0) {
 		/* Child process. */
 		sub_process = 1;
+		sigprocmask(SIG_SETMASK, &mask, NULL);
 		httpd_unlisten(hc->hs);
 		cgi_child(hc);
 	}
+
+	/* The child does the same, whoever gets there first */
+	setpgid(pid, pid);
+
+	httpd_cgi_track(hc->hs, pid);
+	arg.p = cgi_proc_add(pid);
+	sigprocmask(SIG_SETMASK, &mask, NULL);
 
 	/* Parent process spawned CGI process PID. */
 	syslog(LOG_INFO, "%.80s: CGI[%d] /%.200s%s \"%s\" \"%s\"",
 	       httpd_client(hc), pid, hc->expnfilename, hc->encodedurl, hc->referer, hc->useragent);
 
-	httpd_cgi_track(hc->hs, pid);
-
 #ifdef CGI_TIMELIMIT
 	/* Schedule a kill for the child process, in case it runs too long */
-	arg.i = pid;
-	if (!tmr_create(NULL, cgi_kill, arg, CGI_TIMELIMIT * 1000L, 0)) {
+	if (arg.p && !tmr_create(NULL, cgi_kill, arg, CGI_TIMELIMIT * 1000L, 0)) {
 		syslog(LOG_CRIT, "tmr_create(cgi_kill child) failed");
 		exit(1);
 	}
+#else
+	if (arg.p)
+		cgi_proc_del(arg.p);
 #endif
 
 	/* The child writes the response, and says when it is done */

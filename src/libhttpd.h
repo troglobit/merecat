@@ -457,6 +457,7 @@ extern void httpd_logstats(long secs);
 /* Track PID of CGI scripts, server calls untrack for each collected PID */
 extern int httpd_cgi_track(struct httpd *hs, pid_t pid);
 extern int httpd_cgi_untrack(struct httpd *hs, pid_t pid);
+extern void httpd_cgi_reaped(pid_t pid);
 
 /*
 ** Default CSS used in error pages

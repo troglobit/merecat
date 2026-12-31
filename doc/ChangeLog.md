@@ -373,6 +373,9 @@ compression using zlib.
 - Fix output from CGI programs being held back until there was a
   kilobyte of it, or the program was done.  A program that reports its
   progress now shows it as it goes
+- Fix a CGI program that ran past its time limit leaving behind what
+  it had started, all of it is stopped now.  Also fix programs that
+  were done very quickly counting against the CGI limit forever
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled
