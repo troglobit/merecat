@@ -1,70 +1,72 @@
 merecat (3.00~rc2) unstable; urgency=medium
 
   * New upstream release candidate.  Changes since 3.00~rc1:
-    - Proxy: pass the response on as it arrives, so event streams (SSE)
-      work, new stream-timeout setting, X-Real-IP is always the peer
-    - New trusted-proxy setting, for running behind other proxies,
-      X-Forwarded-For is passed to CGI as HTTP_X_FORWARDED_FOR
-    - Keep-alive: idle connections are kept for five seconds, and a
-      reply without a length closes the connection
-    - New path setting in server sections, to serve the files of a
-      server from its own directory in the web server root
-    - The -c command line option is back, it enables CGI when running
-      without a .conf file
-    - Accept the PATCH method
-    - htpasswd: SHA-512 passwords by default instead of MD5, and new
-      options for SHA-256, bcrypt, verify, delete, and batch mode
-    - SSI: new directives set, printenv, if, elif, else, and endif,
-      variables in tag values, and an encoding tag for echo
-    - SSI: new exec directive, disabled by default, see allow-exec in
-      merecat.conf(5), and include virtual of CGI programs
-    - SSI: cgi-bin/ssi only runs when started by the server for an
-      .shtml page, not as /cgi-bin/ssi/path/to/doc.html
-    - .htaccess, .htpasswd, and ~user/public_html are enabled by default
-  * Notable fixes:
-    - Fix several memory safety issues in request handling
-    - Fix garbage client address for requests with X-Forwarded-For
-    - Fix CGI, PHP, and SSI over HTTPS
-    - Fix .htaccess rules, the first rule that matches applies
-    - Proxy: apply .htaccess and .htpasswd to requests for a backend
-    - Fix the server stalling on large files, on a proxy client that
-      does not read, and on a file truncated while being sent
-    - Fix CGI helper processes that never went away, and stop all of
-      a CGI program that runs past its time limit
-    - CGI: output reaches the client as the program writes it
     - Programs in ~user/public_html are never run, as CGI or PHP
-    - Answer pipelined requests
-    - Fix HTTPS and proxy-pass with chroot, certificates are read and
-      host names looked up before the chroot
-    - Fix handling of request bodies on kept connections, and of HEAD
-      requests that get an error reply
-    - ETag is now made from the size and time stamp of the file
     - HTTPS: TLSv1.2 is the oldest protocol by default, only the listed
       ciphers are used, and unusable ssl settings stop the server
-    - CGI: set HTTPS=on for requests over HTTPS
-    - Up to 8 server, redirect, and location sections, one too many is
-      an error at startup
-    - Fix check-referer for the index file of a directory, and missing
-      files in a protected directory being reported without a login
+    - .htaccess, .htpasswd, and ~user/public_html are enabled by default
+    - Proxy: pass the response on as it arrives, so event streams (SSE)
+      work, new stream-timeout setting, X-Real-IP is always the peer,
+      and .htaccess and .htpasswd apply to requests for a backend
+    - New trusted-proxy setting, for running behind other proxies,
+      X-Forwarded-For is passed to CGI as HTTP_X_FORWARDED_FOR
+    - Keep-alive: idle connections are kept for five seconds, a reply
+      without a length closes the connection, and pipelined requests
+      are answered
+    - Servers: new path setting, to serve the files of a server from
+      its own directory in the web server root, and up to 8 server,
+      redirect, and location sections, one too many is an error
+    - htpasswd: SHA-512 passwords by default instead of MD5, and new
+      options for SHA-256, bcrypt, verify, delete, and batch mode
+    - SSI: new directives set, printenv, if, elif, else, endif, and
+      exec, the latter disabled by default, see allow-exec in
+      merecat.conf(5).  Variables in tag values, an encoding tag for
+      echo, and include virtual of CGI programs
+    - SSI: cgi-bin/ssi only runs when started by the server for an
+      .shtml page, not as /cgi-bin/ssi/path/to/doc.html
+    - CGI: the -c command line option is back, for running without a
+      .conf file, the PATCH method is accepted, and HTTPS=on is set
+      for requests over HTTPS
+    - ETag is now made from the size and time stamp of the file
+  * Notable fixes:
+    - Fix several memory safety issues in request handling
+    - Reject an encoded NUL in the request path, a Host header that
+      is not a host name, and keep location requests inside the path
+      of the location
+    - .htaccess and .htpasswd: fix files in the web server root not
+      applying to its sub-directories, the first .htaccess rule that
+      matches applies, commented out users can no longer log in, and
+      missing files in a protected directory are not reported without
+      a login
+    - Fix the server stalling on large files, on a proxy client that
+      does not read, and on a file truncated while being sent
+    - HTTPS: fix CGI, PHP, and SSI, and chroot, where certificates are
+      now read and host names looked up before the chroot
+    - CGI: fix helper processes that never went away, stop all of a
+      program that runs past its time limit, and pass its output on
+      as it is written
+    - Fix handling of request bodies on kept connections, and of HEAD
+      requests that get an error reply
+    - SSI: fix reading of files the server refuses to serve, and of
+      files of other virtual hosts, escape echo output, and fix crash
+      when a page includes itself
+    - Fix garbage client address for requests with X-Forwarded-For
+    - Apply symlink checking also to the shared icons/ and cgi-bin/,
+      and open files before checking them, found by Coverity Scan
+    - htpasswd: refuse control characters in a user name, and leave
+      the file alone when the disk is full
+    - Redirect: only $host, $request_uri, and $args are filled in in a
+      location, as plain text
+    - PHP: fix SCRIPT_FILENAME for long paths, and the documented
+      pattern is now "**.php", without a trailing wildcard
+    - Fix check-referer for the index file of a directory
     - Fix HSTS header ending up in the body of OPTIONS replies
-    - Reject an encoded NUL in the request path, and a Host header
-      without a host name
-    - Keep location requests inside the path of the location
-    - Fix commented out users in .htpasswd still being able to log in
-    - Fix .htpasswd and .htaccess in the web server root not applying
-      to its sub-directories
-    - SSI: fix reading of files the server refuses to serve, with a
-      path after an .shtml page or with include, and of files of other
-      virtual hosts
-    - SSI: escape echo output, fix crash when a page includes itself
-    - Apply symlink checking also to the shared icons/ and cgi-bin/
-    - Open files before checking them, found by Coverity Scan
     - Fix shutdown on SIGTERM and the SIGBUS handler
   * Documentation: man pages and sample merecat.conf brought in line
     with the code, new reverse proxy section in the README
   * Packaging: ChangeLog.md and throttle.conf moved to doc/ upstream
 
- -- Joachim Wiberg <troglobit@gmail.com>  Fri, 25 Dec 2026 15:35:00 +0100
+ -- Joachim Wiberg <troglobit@gmail.com>  Thu, 31 Dec 2026 18:13:20 +0100
 
 merecat (3.00~rc1) unstable; urgency=medium
 
