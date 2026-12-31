@@ -58,7 +58,6 @@
 #include <sys/sendfile.h>
 #endif
 
-#include <wordexp.h>
 
 #ifdef HAVE_DIRENT_H
 # include <dirent.h>
@@ -1848,11 +1847,62 @@ denied:
 
 #endif /* AUTH_FILE */
 
+/*
+** Fill in $host, $request_uri and $args in the location of a redirect,
+** also as ${host}.  Anything else is copied as it is, what the client
+** sent is only ever text.
+*/
+static char *redirect_location(const char *fmt, const char *host, const char *uri, const char *args)
+{
+	const struct { const char *name, *val; } vars[] = {
+		{ "host",        host },
+		{ "request_uri", uri  },
+		{ "args",        args },
+	};
+	size_t len = strlen(fmt) + 1, pos = 0, i;
+	const char *ptr;
+	char *loc;
+
+	/* Each variable takes the place of its name, at least a $ long */
+	for (ptr = fmt; (ptr = strchr(ptr, '$')); ptr++)
+		len += strlen(host) + strlen(uri) + strlen(args);
+
+	loc = malloc(len);
+	if (!loc)
+		return NULL;
+
+	while (*fmt) {
+		if (*fmt == '$') {
+			int brace = fmt[1] == '{';
+
+			ptr = fmt + 1 + brace;
+			for (i = 0; i < NELEMS(vars); i++) {
+				size_t n = strlen(vars[i].name);
+
+				if (strncmp(ptr, vars[i].name, n))
+					continue;
+				if (brace ? ptr[n] != '}' : (isalnum((unsigned char)ptr[n]) || ptr[n] == '_'))
+					continue;
+
+				pos += strlcpy(&loc[pos], vars[i].val, len - pos);
+				fmt  = ptr + n + brace;
+				break;
+			}
+			if (i < NELEMS(vars))
+				continue;
+		}
+		loc[pos++] = *fmt++;
+	}
+	loc[pos] = 0;
+
+	return loc;
+}
+
 static int send_redirect(struct http_conn *hc, struct http_redir *redirect)
 {
-	wordexp_t we;
-        size_t len;
-	char *ptr, *title, *form;
+	char *ptr, *loc, *title, *form;
+	char *args = "";
+	size_t len;
 
 	switch (redirect->code) {
 	case 301:
@@ -1878,38 +1928,32 @@ static int send_redirect(struct http_conn *hc, struct http_redir *redirect)
 	ptr = strchr(hc->hdrhost, ':');
 	if (ptr)
 		*ptr = 0;
-        setenv("host", hc->hdrhost, 1);
 
 	ptr = strchr(hc->encodedurl, '?');
 	if (ptr)
-		*ptr++ = 0;
-        setenv("request_uri", hc->encodedurl, 1);
+		args = ptr;
 
-	if (ptr) {
-		char query[strlen(ptr) + 2];
+	{
+		char uri[strcspn(hc->encodedurl, "?") + 1];
 
-		snprintf(query, sizeof(query), "?%s", ptr);
-		setenv("args", query, 1);
-	} else
-		unsetenv("args");
-
-        if (wordexp(redirect->location, &we, 0)) {
-		wordfree(&we);
-		return 0;
+		strlcpy(uri, hc->encodedurl, sizeof(uri));
+		loc = redirect_location(redirect->location, hc->hdrhost, uri, args);
 	}
+	if (!loc)
+		return 0;
 
-	len = strlen(we.we_wordv[0]) + 16;
+	len = strlen(loc) + 16;
 	ptr = malloc(len);
 	if (!ptr) {
-		wordfree(&we);
+		free(loc);
 		return 0;
 	}
 
-	snprintf(ptr, len, "Location: %s\r\n", we.we_wordv[0]);
+	snprintf(ptr, len, "Location: %s\r\n", loc);
 	syslog(LOG_DEBUG, "Redirect %d %s", redirect->code, ptr);
-	send_response(hc, redirect->code, title, ptr, form, we.we_wordv[0]);
-	wordfree(&we);
+	send_response(hc, redirect->code, title, ptr, form, loc);
 	free(ptr);
+	free(loc);
 
 	return 1;
 }

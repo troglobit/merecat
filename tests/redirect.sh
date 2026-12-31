@@ -9,6 +9,15 @@ location() {
     curl -s -o /dev/null -D - --path-as-is "$URL$1" | tr -d '\r' | sed -n 's/^Location: //p'
 }
 
+# A redirect from the .conf file, with the host, path and query of the
+# request filled in as the text they are
+URL=http://127.0.0.1:8080
+test "$(location '/sub/page.html')"         = "http://127.0.0.1:8086/sub/page.html"
+test "$(location '/page?x=1&y=$host')"      = 'http://127.0.0.1:8086/page?x=1&y=$host'
+test "$(location '/*')"                     = "http://127.0.0.1:8086/*"
+test "$(location '/a%20b/$request_uri')"    = 'http://127.0.0.1:8086/a%20b/$request_uri'
+URL=http://127.0.0.1:8086
+
 # A directory without its slash is redirected to the one with
 test "$(location /gallery)"      = "/gallery/"
 test "$(location '/gallery?x=1')" = "/gallery/?x=1"
