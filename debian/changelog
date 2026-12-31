@@ -1,3 +1,83 @@
+merecat (3.00) unstable; urgency=medium
+
+  * New upstream release.  Notable changes since v2.31:
+    - Support for HTTPS, with self-signed certificates and Let's
+      Encrypt.  Works with all features, including virtual hosts.
+      Requires OpenSSL >= 3.0.  TLSv1.2 is the oldest protocol by
+      default, and an HSTS header is sent with every reply
+    - HTTPS certificates are checked at startup, the server does not
+      start if one has expired or is not yet valid, new -k option
+      overrides.  Unusable ssl settings also stop the server
+    - Support for running multiple servers from one Merecat daemon,
+      e.g. HTTP and HTTPS, or different ports, up to 8.  Each can have
+      its own directory in the web server root, see the path setting
+    - Reverse proxy support (proxy-pass), with path prefix rewriting,
+      Location/Refresh header rewriting (proxy-redirect), event streams
+      (SSE), and .htaccess and .htpasswd applied to requests for a
+      backend, like nginx
+    - Support for HTTP redirect, e.g. from HTTP to HTTPS, and a server
+      location directive, similar to nginx
+    - Support for HTTP/1.1 keep-alive, including pipelined requests
+    - Support for HTTP gzip compression, also serves .gz files
+    - Programs in ~user/public_html are never run, as CGI or PHP
+    - .htaccess, .htpasswd, and ~user/public_html are enabled by default
+    - New trusted-proxy setting, for running behind other proxies,
+      X-Forwarded-For is passed to CGI as HTTP_X_FORWARDED_FOR
+    - New max-connections setting, default 1024.  The connection table
+      was sized from RLIMIT_NOFILE, so under systemd an idle server
+      held 190 MiB.  It now stays at a few MiB.  The systemd unit caps
+      this with LimitNOFILE=16384
+    - CGI: new setenv setting, to pass environment variables to CGI
+      programs, the PATCH method is accepted, HTTPS=on is set for
+      requests over HTTPS, and output is passed on as it is written
+    - Support for PHP, using php-cgi
+    - SSI: enabled in merecat.conf for .shtml pages, cgi-bin/ssi no
+      longer runs as /cgi-bin/ssi/path/to/doc.html.  New directives
+      set, printenv, if, elif, else, endif, and exec, the latter
+      disabled by default, see allow-exec in merecat.conf(5).
+      Variables in tag values, an encoding tag for echo, and include
+      virtual of CGI programs
+    - htpasswd: SHA-512 passwords by default instead of MD5, and new
+      options for SHA-256, bcrypt, verify, delete, and batch mode
+    - ETag is now made from the size and time stamp of the file
+    - Built-in icons for dir listings, and a cute cat favicon
+    - Linux performance: epoll, sendfile, TCP_NODELAY, and SO_REUSEPORT
+  * Notable fixes:
+    - Fix several memory safety issues in request handling
+    - Reject an encoded NUL in the request path, and a Host header
+      that is not a host name
+    - .htaccess and .htpasswd: fix files in the web server root not
+      applying to its sub-directories, the first .htaccess rule that
+      matches applies, commented out users can no longer log in, and
+      missing files in a protected directory are not reported without
+      a login
+    - Fix the server stalling on large files, and on a file truncated
+      while being sent
+    - CGI: fix empty POST body when running as daemon, helper
+      processes that never went away, and stop all of a program that
+      runs past its time limit
+    - SSI: fix reading of files the server refuses to serve, and of
+      files of other virtual hosts, escape echo output, and fix crash
+      when a page includes itself
+    - Fix garbage client address for requests with X-Forwarded-For
+    - Apply symlink checking also to the shared icons/ and cgi-bin/
+    - htpasswd: fix overflow, hang on EOF, and temp file handling,
+      refuse control characters in a user name, and leave the file
+      alone when the disk is full
+    - Fix missing access log entries for successful (200) replies
+    - Fix issue with leading double slash in URL, reported by Steve Kemp
+    - Fix 403 instead of 404 for missing files and dot-file probes
+    - Fix HTML entities in directory listings
+    - Fix Cache-Control header, error replies are no longer cached
+    - Fix check-referer for the index file of a directory
+    - Continue with IPv4 when an IPv6 socket is unavailable
+    - Fix shutdown on SIGTERM and the SIGBUS handler
+  * Documentation: man pages, README, and sample merecat.conf brought
+    in line with the code
+  * Packaging: ChangeLog.md and throttle.conf moved to doc/ upstream
+
+ -- Joachim Wiberg <troglobit@gmail.com>  Thu, 31 Dec 2026 21:29:22 +0100
+
 merecat (3.00~rc2) unstable; urgency=medium
 
   * New upstream release candidate.  Changes since 3.00~rc1:
