@@ -1621,10 +1621,12 @@ static void handle_proxy_send_resp(connecttab *c, struct timeval *tv)
 static void handle_proxy_body(connecttab *c, struct timeval *tv)
 {
 	struct http_conn *hc = c->hc;
-	size_t            left = hc->checked_idx + hc->contentlength - hc->read_idx;
+	size_t            left;
 	ssize_t           sz;
 
+again:
 	/* Read no more than the body owed, pipelined data is not ours */
+	left = hc->checked_idx + hc->contentlength - hc->read_idx;
 	sz = httpd_read(hc, &hc->read_buf[hc->read_idx], left);
 	if (sz == 0) {
 		/* Client closed before sending the full body */
@@ -1644,8 +1646,12 @@ static void handle_proxy_body(connecttab *c, struct timeval *tv)
 	hc->read_idx += sz;
 	c->active_at  = tv->tv_sec;
 
-	if (hc->read_idx - hc->checked_idx < hc->contentlength)
+	if (hc->read_idx - hc->checked_idx < hc->contentlength) {
+		/* Data buffered in the SSL object never signals the fd */
+		if (httpd_ssl_pending(hc))
+			goto again;
 		return;
+	}
 
 	proxy_start(c, tv);
 }
@@ -1763,6 +1769,8 @@ again:
 				if (hc->read_idx - hc->checked_idx < hc->contentlength) {
 					httpd_realloc_read_buf(hc, hc->checked_idx + hc->contentlength);
 					c->conn_state = CNST_PROXY_BODY;
+					if (httpd_ssl_pending(hc))
+						handle_proxy_body(c, tv);
 					return;
 				}
 			}

@@ -32,6 +32,9 @@ cgi "/cgi-bin/*" {
 
 server secure {
     port = 8091
+    proxy-pass "/back/**" {
+        backend = "http://127.0.0.1:9096"
+    }
     ssl {
         certfile = "$PWD/tls/cert.pem"
         keyfile  = "$PWD/tls/key.pem"
@@ -108,6 +111,45 @@ test "$(curl -sk --max-time 10 -o /dev/null -w '%{http_code}' $URL/cgi-bin/broke
 rc=0
 curl -sk --max-time 10 $URL/cgi-bin/silent.cgi || rc=$?
 test "$rc" = "52"			# empty, not cut off
+
+# A request for a backend, with the end of its body in a record that
+# did not fit in what we had room to read.  The rest is with the TLS
+# layer then, and nothing more is coming on the socket to say so.
+python3 - <<'PY'
+import http.server, socket, ssl, threading, time
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        reply = b"len=%d\n" % len(body)
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(reply)))
+        self.end_headers()
+        self.wfile.write(reply)
+    def log_message(self, *args):
+        pass
+
+backend = http.server.HTTPServer(("127.0.0.1", 9096), Handler)
+threading.Thread(target=backend.serve_forever, daemon=True).start()
+
+ctx = ssl.create_default_context()
+ctx.check_hostname = False
+ctx.verify_mode = ssl.CERT_NONE
+s = ctx.wrap_socket(socket.create_connection(("127.0.0.1", 8091)))
+head = b"POST /back/x HTTP/1.0\r\nX-Pad: " + b"p" * 900 + b"\r\n"
+rest = b"Content-Length: 16000\r\n\r\n" + b"x" * 16000
+s.sendall(head)
+time.sleep(0.5)
+s.sendall(rest)
+s.settimeout(5)
+data = b""
+while True:
+    more = s.recv(65536)
+    if not more:
+        break
+    data += more
+assert b"len=16000" in data, data
+PY
 
 # A long directory listing arrives whole
 mkdir -p tls/many
