@@ -3176,6 +3176,18 @@ static int dir_check(struct http_conn *hc)
 }
 
 /*
+** What is in a directory is not for everyone to find out, so a file is
+** only said to be missing to those who may look.
+*/
+static int not_found(struct http_conn *hc)
+{
+	if (!dir_check(hc))
+		httpd_send_err(hc, 404, err404title, "", err404form, hc->encodedurl);
+
+	return -1;
+}
+
+/*
 ** What goes to a backend is behind the same access and password files
 ** as a file with that path would be, from the directory nearest to it
 ** that exists and up.  Returns -1 when the reply is a refusal, already
@@ -5415,15 +5427,10 @@ int httpd_start_request(struct http_conn *hc, struct timeval *now)
 
 	/* Open and stat the file. */
 	if (open_file(hc->expnfilename, &hc->sb, &hc->file_fd) < 0) {
-		int missing = ENOENT == errno || ENOTDIR == errno;
+		if (ENOENT == errno || ENOTDIR == errno)
+			return not_found(hc);
 
-		/* What is in a directory is not for everyone to find out */
-		if (dir_check(hc))
-			return -1;
-
-		if (missing)
-			httpd_send_err(hc, 404, err404title, "", err404form, hc->encodedurl);
-		else
+		if (!dir_check(hc))
 			httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
 		return -1;
 	}
@@ -5447,11 +5454,8 @@ int httpd_start_request(struct http_conn *hc, struct timeval *now)
 	/* Is it a directory? */
 	if (S_ISDIR(hc->sb.st_mode)) {
 		/* If there's pathinfo, it's just a non-existent file. */
-		if (hc->pathinfo[0] != '\0') {
-			if (!dir_check(hc))
-				httpd_send_err(hc, 404, err404title, "", err404form, hc->encodedurl);
-			return -1;
-		}
+		if (hc->pathinfo[0] != '\0')
+			return not_found(hc);
 
 		/* Special handling for directory URLs that don't end in a slash.
 		** We send back an explicit redirect with the slash, because
@@ -5549,9 +5553,7 @@ int httpd_start_request(struct http_conn *hc, struct timeval *now)
 		}
 	} else if (!S_ISREG(hc->sb.st_mode)) {
 		/* Err, not a regular file and not a directory? */
-		if (!dir_check(hc))
-			httpd_send_err(hc, 404, err404title, "", err404form, hc->encodedurl);
-		return -1;
+		return not_found(hc);
 	}
 
 #ifdef ACCESS_FILE
