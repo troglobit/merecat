@@ -2470,6 +2470,19 @@ static void handle_alrm(int signo)
 
 	/* If nothing has been happening */
 	if (!watchdog_flag) {
+		sigset_t set;
+
+		/* The log is not for a signal handler to write.  It is
+		** our last words though, so try, and have the next alarm
+		** end us if the main loop was stuck holding a lock that
+		** we need for it.
+		*/
+		signal(SIGALRM, SIG_DFL);
+		sigemptyset(&set);
+		sigaddset(&set, SIGALRM);
+		sigprocmask(SIG_UNBLOCK, &set, NULL);
+		alarm(5);
+
 		syslog(LOG_WARNING, "Got caught reading Vogon poetry ... aborting.");
 #ifdef HAVE_BACKTRACE
 		stack_trace();
