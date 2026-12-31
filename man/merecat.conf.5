@@ -382,9 +382,10 @@ sections.  A server section needs an
 section of its own to enable HTTPS.
 .It Cm }
 .It Cm server Ar name Cm {
-Up to 2
+Up to 8
 .Cm server
-sections may be configured.
+sections may be configured.  With more than that, of these or of the
+sections in them, the server does not start.
 .Bl -tag -offset "" -compact
 .It Cm port = Ar PORT
 Server port to listen to.  Defaults to 80, or 443 for a server with an
@@ -446,9 +447,9 @@ location "/.well-known/acme-challenge/**" {
 .Ed
 .El
 .It Cm redirect Qo Ar PATTERN Qc {
-Up to 2
+Up to 8
 .Cm location
-and 2
+and 8
 .Cm redirect
 sections may be configured per server.
 .Bl -tag -offset "" -compact

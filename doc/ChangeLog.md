@@ -349,6 +349,9 @@ compression using zlib.
   asked for
 - CGI: set `HTTPS=on` for requests that came over HTTPS, programs
   could not tell
+- Up to 8 `server`, `redirect`, and `location` sections, from 2.  One
+  too many, also of `proxy-pass`, is now an error at startup.  Before,
+  it was left out without a word
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

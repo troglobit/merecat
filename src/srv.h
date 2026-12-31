@@ -29,8 +29,9 @@
 #ifndef SRV_H_
 #define SRV_H_
 
-#define MAX_REDIRECTS 2
-#define MAX_LOCATIONS 2
+#define MAX_SERVERS   8
+#define MAX_REDIRECTS 8
+#define MAX_LOCATIONS 8
 #define MAX_PROXIES   8
 
 struct srv {

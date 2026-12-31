@@ -413,7 +413,9 @@ HIGH:!aNULL:!kRSA:!PSK:!SRP:!MD5:!RC4:!SHA1:!DHE-RSA-CAMELLIA256-SHA:           
   <dd style="width: auto;">&#x00A0;</dd>
   <dt id="server"><a class="permalink" href="#server"><code class="Cm">server</code></a>
     <var class="Ar">name</var> <code class="Cm">{</code></dt>
-  <dd>Up to 2 <code class="Cm">server</code> sections may be configured.
+  <dd>Up to 8 <code class="Cm">server</code> sections may be configured. With
+      more than that, of these or of the sections in them, the server does not
+      start.
     <div class="Bd-indent">
     <dl class="Bl-tag Bl-compact">
       <dt id="port~2"><a class="permalink" href="#port~2"><code class="Cm">port
@@ -475,7 +477,7 @@ HIGH:!aNULL:!kRSA:!PSK:!SRP:!MD5:!RC4:!SHA1:!DHE-RSA-CAMELLIA256-SHA:           
       </dd>
       <dt id="redirect"><a class="permalink" href="#redirect"><code class="Cm">redirect</code></a>
         &quot;<var class="Ar">PATTERN</var>&quot; {</dt>
-      <dd>Up to 2 <code class="Cm">location</code> and 2
+      <dd>Up to 8 <code class="Cm">location</code> and 8
           <code class="Cm">redirect</code> sections may be configured per
           server.
         <div class="Bd-indent">

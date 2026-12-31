@@ -216,7 +216,7 @@ off_t stats_bytes;
 int stats_simultaneous;
 
 /* Configured by conf_srv(), or globals if no .conf support */
-static struct srv srvtab[2];
+static struct srv srvtab[MAX_SERVERS];
 
 static volatile int got_hup, got_bus, got_usr1, watchdog_flag;
 
@@ -2846,7 +2846,7 @@ int main(int argc, char **argv)
 	/* Get servers from .conf file */
 	num = conf_srv(srvtab, NELEMS(srvtab));
 	if (num == -1) {
-		syslog(LOG_CRIT, "No server{} directive in .conf file and no valid global settings ...");
+		syslog(LOG_CRIT, "No usable server settings in .conf file");
 		exit(1);
 	}
 

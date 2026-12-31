@@ -203,6 +203,18 @@ static void conf_ssl(struct srv *srv, cfg_t *cfg)
 #endif
 }
 
+/* A section too many was left out without a word, and went missing */
+static int too_many(cfg_t *cfg, const char *name, size_t max)
+{
+	if (cfg_size(cfg, name) <= max)
+		return 0;
+
+	syslog(LOG_ERR, "Too many %s sections, %u found and at most %u supported",
+	       name, cfg_size(cfg, name), (unsigned int)max);
+
+	return 1;
+}
+
 int conf_srv(struct srv arr[], size_t len)
 {
 	size_t i;
@@ -228,11 +240,19 @@ int conf_srv(struct srv arr[], size_t len)
 		return 1;
 	}
 
+	if (too_many(cfg, "server", len))
+		return -1;
+
 	for (i = 0; i < cfg_size(cfg, "server") && i < len; i++) {
 		cfg_t *srv;
 
 		srv = cfg_getnsec(cfg, "server", i);
 		if (!srv)
+			return -1;
+
+		if (too_many(srv, "redirect", NELEMS(arr[i].redirect)) ||
+		    too_many(srv, "location", NELEMS(arr[i].location)) ||
+		    too_many(srv, "proxy-pass", NELEMS(arr[i].proxy)))
 			return -1;
 
 		arr[i].title = (char *)cfg_title(srv);
