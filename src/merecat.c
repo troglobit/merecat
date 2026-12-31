@@ -2329,7 +2329,16 @@ static void handle_chld(int signo)
 */
 static void handle_send_file(connecttab *c, struct timeval *tv)
 {
-	if (sigsetjmp(bus_env, 1)) {
+	/* Saving the signal mask is a system call for every write.  Only
+	** SIGBUS is blocked when we get back here, by its own handler.
+	*/
+	if (sigsetjmp(bus_env, 0)) {
+		sigset_t set;
+
+		sigemptyset(&set);
+		sigaddset(&set, SIGBUS);
+		sigprocmask(SIG_UNBLOCK, &set, NULL);
+
 		bus_armed = 0;
 		file_gone(c, tv);
 		return;
