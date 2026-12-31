@@ -1373,10 +1373,6 @@ static void defang(char *str, char *dfstr, int dfsize)
 
 void httpd_send_err(struct http_conn *hc, int status, char *title, const char *extraheads, char *form, char *arg)
 {
-	/* Where a request we cannot make sense of ends, we cannot tell */
-	if (status == 400)
-		hc->do_keep_alive = 0;
-
 #ifdef ERR_DIR
 	char filename[1000];
 
@@ -3203,6 +3199,7 @@ int httpd_proxy_access(struct http_conn *hc)
 
 		if (c == '/' || c == '\\' || c == 0) {
 			if (dots == 2 && !other) {
+				hc->do_keep_alive = 0;
 				httpd_send_err(hc, 400, httpd_err400title, "", httpd_err400form, "11");
 				return -1;
 			}
@@ -3242,6 +3239,7 @@ int httpd_parse_request(struct http_conn *hc)
 	char *cp;
 	char *pi;
 	int got_length = 0;
+	int keep = 0;
 
 	hc->checked_idx = 0;	/* reset */
 	method_str = bufgets(hc);
@@ -3509,7 +3507,7 @@ int httpd_parse_request(struct http_conn *hc)
 				cp += strspn(cp, " \t");
 				if (strcasecmp(cp, "keep-alive") == 0) {
 					hc->keep_alive = 1;     /* Client signaling */
-					hc->do_keep_alive = 10; /* Our intention, which might change later */
+					keep = 10; /* Our intention, which might change later */
 				}
 			} else if (strncasecmp(buf, "X-Forwarded-For:", 16) == 0) {
 				/* A proxy may add a header of its own, they all make one list */
@@ -3567,11 +3565,12 @@ int httpd_parse_request(struct http_conn *hc)
 
 	forwarded_client(hc);
 
-	/* A body is read by a CGI or sent to a backend, if by anyone.  In
-	** either case not by us, so what follows it is not ours to answer.
+	/* The connection is kept only now that the headers made sense, and
+	** not for a request with a body.  That is read by a CGI or sent to
+	** a backend, if by anyone, so what follows it is not ours to answer.
 	*/
-	if (hc->contentlength > 0)
-		hc->do_keep_alive = 0;
+	if (hc->contentlength <= 0)
+		hc->do_keep_alive = keep;
 
 	if (match(useragent_deny, hc->useragent)) {
 		syslog(LOG_INFO, "%s matches pattern, denied!", hc->useragent);
