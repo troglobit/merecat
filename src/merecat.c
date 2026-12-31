@@ -2082,10 +2082,9 @@ static void handle_send(connecttab *c, struct timeval *tv)
 #endif /* HAVE_ZLIB_H */
 	}
 
-	if (sz < 0 && errno == EINTR) {
-		clear_connection(c, tv);
+	/* Nothing was written, the next event is our next try */
+	if (sz < 0 && errno == EINTR)
 		return;
-	}
 
 	if (sz == 0 || (sz < 0 && (errno == EWOULDBLOCK || errno == EAGAIN))) {
 		/* This shouldn't happen, but some kernels, e.g.
@@ -2128,6 +2127,9 @@ static void handle_send(connecttab *c, struct timeval *tv)
 		 */
 		if (errno != EPIPE && errno != EINVAL && errno != ECONNRESET && hc->errmsg)
 			syslog(LOG_ERR, "write failed: %s while sending %s", hc->errmsg, hc->encodedurl);
+
+		/* The rest of the reply is owed, nothing may follow it */
+		hc->do_keep_alive = 0;
 		clear_connection(c, tv);
 		return;
 	}
@@ -2265,6 +2267,8 @@ static void idle(arg_t arg, struct timeval *now)
 			if (now->tv_sec - c->active_at >= IDLE_SEND_TIMELIMIT) {
 				syslog(LOG_INFO, "%.80s: connection timed out sending",
 				       httpd_client(c->hc));
+				/* Mid-reply, cannot recycle for keep-alive */
+				c->hc->do_keep_alive = 0;
 				clear_connection(c, now);
 			}
 			break;
