@@ -1408,10 +1408,12 @@ static int send_err_file(struct http_conn *hc, int status, char *title, const ch
 		return 0;
 
 	send_mime(hc, status, title, "", extraheads, "text/html; charset=%s", (off_t) - 1, (time_t)0);
-	for (;;) {
-		if (hc->method == METHOD_HEAD)
-			break;
+	if (hc->method == METHOD_HEAD) {
+		(void)fclose(fp);
+		return 1;
+	}
 
+	for (;;) {
 		r = fread(buf, 1, sizeof(buf) - 1, fp);
 		if (r == 0)
 			break;
@@ -1421,8 +1423,7 @@ static int send_err_file(struct http_conn *hc, int status, char *title, const ch
 	(void)fclose(fp);
 
 #ifdef ERR_APPEND_SERVER_INFO
-	if (hc->method != METHOD_HEAD)
-		send_response_tail(hc);
+	send_response_tail(hc);
 #endif
 
 	return 1;
