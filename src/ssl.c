@@ -261,7 +261,7 @@ void *httpd_ssl_init(char *cert, char *key, char *dhparm, char *proto, char *cip
 {
 	SSL_CTX *ctx;
 	char *list, *suite;
-	int min_version, rc = 0;
+	int min_version;
 
 	ctx = SSL_CTX_new(SSLv23_method());
 	if (!ctx)
@@ -285,19 +285,27 @@ void *httpd_ssl_init(char *cert, char *key, char *dhparm, char *proto, char *cip
 		syslog(LOG_ERR, "Unknown SSL protocol '%s'", proto);
 		goto error;
 	}
-	SSL_CTX_set_min_proto_version(ctx, min_version);
+	if (SSL_CTX_set_min_proto_version(ctx, min_version) != 1) {
+		syslog(LOG_ERR, "Unsupported SSL protocol '%s'", proto);
+		goto error;
+	}
 
 	if (ciphers) {
+		int ok = 1, any = 0;
+
+		/* Each half that is given has to be usable, one is not enough */
 		split_ciphers(ciphers, &list, &suite);
-		if (list) {
-			rc += SSL_CTX_set_cipher_list(ctx, list);
-			free(list);
+		if (list && list[0]) {
+			ok &= SSL_CTX_set_cipher_list(ctx, list) == 1;
+			any = 1;
 		}
-		if (suite) {
-			rc += SSL_CTX_set_ciphersuites(ctx, suite);
-			free(suite);
+		if (suite && suite[0]) {
+			ok &= SSL_CTX_set_ciphersuites(ctx, suite) == 1;
+			any = 1;
 		}
-		if (!rc) {
+		free(list);
+		free(suite);
+		if (!ok || !any) {
 			syslog(LOG_ERR, "Invalid SSL ciphers '%s'", ciphers);
 			goto error;
 		}
@@ -334,13 +342,15 @@ void *httpd_ssl_init(char *cert, char *key, char *dhparm, char *proto, char *cip
 		if (!fp) {
 			syslog(LOG_ERR, "Failed opening dhfile %s: %s",
 			       dhparm, strerror(errno));
-			return ctx;
+			goto error;
 		}
 
 		int rc = load_dh_params(ctx, fp);
 		fclose(fp);
-		if (rc)
-			httpd_ssl_log_errors();
+		if (rc) {
+			syslog(LOG_ERR, "Invalid SSL dhfile '%s'", dhparm);
+			goto error;
+		}
 	}
 
 	return ctx;

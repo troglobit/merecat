@@ -13,8 +13,8 @@ compression using zlib.
 
 ### Changes
 - Add support for HTTPS, works with certificates from Let's Encrypt.
-  Minimum protocol version, `ciphers`, and DH parameters (`dhfile`)
-  can be tuned in the `ssl` section.  Requires OpenSSL >= 3.0
+  Minimum protocol version, default TLSv1.2, `ciphers`, and DH
+  parameters (`dhfile`) can be tuned in the `ssl` section.  Requires OpenSSL >= 3.0
 - HTTPS servers always respond with an HSTS header: `max-age=31536000;
   includeSubDomains; preload`.  Not yet configurable, browsers will
   remember the site as HTTPS-only for a full year
@@ -344,6 +344,9 @@ compression using zlib.
   a file got shorter while it was being sent
 - Fix throttling, each request on a kept connection was counted as one
   more sender sharing the limit, for good
+- Refuse to start with an `ssl` protocol, cipher list, or `dhfile`
+  that OpenSSL cannot use, before the server ran without what was
+  asked for
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

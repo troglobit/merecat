@@ -54,6 +54,9 @@ curl -sk $URL/index.html | grep '^tls-index$'
 
 # A program that reads nothing is not left waiting for the client
 curl -sk --max-time 10 $URL/cgi-bin/echo.cgi | grep '^method=GET'
+
+# Nothing older than TLSv1.2 unless the .conf file asks for it
+! curl -sk --tlsv1.1 --tls-max 1.1 --max-time 10 $URL/index.html
 resp=$(curl -sk --max-time 10 -d 'posted-body' $URL/cgi-bin/echo.cgi)
 echo "$resp" | grep '^method=POST'
 echo "$resp" | grep '^posted-body$'

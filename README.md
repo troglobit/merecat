@@ -173,9 +173,9 @@ can be disabled using `--without-ssl`.  However, to gain access to the
 SSL/TLS settings you also need support for `merecat.conf`, so you must
 install [libConfuse][].  See below for all Build Requirements.
 
-By default TLSv1.1 is the oldest protocol version a client can negotiate.
-Use the `protocol` setting in the `ssl` section to raise this, e.g., to
-`"TLSv1.2"`.  An HTTPS server also sends an HSTS header with every reply,
+By default TLSv1.2 is the oldest protocol version a client can negotiate.
+Use the `protocol` setting in the `ssl` section to change this, e.g., to
+`"TLSv1.3"`.  An HTTPS server also sends an HSTS header with every reply,
 telling browsers to remember the site as HTTPS only.
 
 To set up Merecat for HTTPS the following `/etc/merecat.conf` settings
