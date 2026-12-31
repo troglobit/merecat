@@ -29,6 +29,8 @@
 #ifndef SRV_H_
 #define SRV_H_
 
+#include "libhttpd.h"
+
 #define MAX_SERVERS   8
 #define MAX_REDIRECTS 8
 #define MAX_LOCATIONS 8
@@ -46,6 +48,11 @@ struct srv {
 	char      *certfile;
 	char      *keyfile;
 	char      *dhfile;
+
+	/* Set by srv_prepare(), from what a chroot() may hide */
+	void      *ctx;
+	sockaddr_t sa4, sa6;
+	int        gotv4, gotv6;
 
 	struct {
 		char *pattern;	/* Pattern to match() against */
@@ -66,9 +73,11 @@ struct srv {
 		char *backend;	/* Backend URL, e.g. "http://localhost:3000" */
 		char *redirect;	/* Optional "FROM TO" for Location/Refresh rewriting */
 		int   stream_timeout; /* Seconds an event stream may last */
+		struct http_proxy *rule;
 	} proxy[MAX_PROXIES];
 };
 
+void          srv_prepare(struct srv *srv);
 struct httpd *srv_init   (struct srv *srv);
 void          srv_exit   (struct httpd *hs);
 

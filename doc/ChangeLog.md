@@ -382,6 +382,9 @@ compression using zlib.
 - Fix pipelined requests getting no reply.  When a client sent its
   next request before the reply to the first, the server dropped it
   and the client was left waiting
+- Fix HTTPS and `proxy-pass` with `chroot`.  The certificate, the key,
+  and the host names of the server and its backends were looked for
+  inside the chroot, they are read before it now, and can stay outside
 - Fix garbage client address in the log and in `REMOTE_ADDR` for
   requests with an `X-Forwarded-For` header
 - Fix upload of large files when HTTPS is enabled

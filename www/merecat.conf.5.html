@@ -117,8 +117,10 @@
       directory, if no <var class="Ar">WEBDIR</var> is given as argument.
       Chrooting is a security measure and means that
       <code class="Nm">merecat</code> cannot access files outside it, unless
-      files are bind mounted, or similar into the chroot. Disabled by
-    default.</dd>
+      files are bind mounted, or similar into the chroot. The certificate and
+      key of a server are read before the chroot, and the host names of its
+      backends are looked up then, so those need not be in it. Disabled by
+      default.</dd>
   <dt id="max-connections"><a class="permalink" href="#max-connections"><code class="Cm">max-connections
     =</code></a> <var class="Ar">NUM</var></dt>
   <dd>Maximum number of simultaneous client connections, default

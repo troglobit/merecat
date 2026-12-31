@@ -80,7 +80,10 @@ or the current directory, if no
 is given as argument.  Chrooting is a security measure and means that
 .Nm merecat
 cannot access files outside it, unless files are bind mounted, or
-similar into the chroot.  Disabled by default.
+similar into the chroot.
+The certificate and key of a server are read before the chroot, and the
+host names of its backends are looked up then, so those need not be in
+it.  Disabled by default.
 .It Cm max-connections = Ar NUM
 Maximum number of simultaneous client connections, default
 .Ar 1024 .

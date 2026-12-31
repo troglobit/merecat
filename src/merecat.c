@@ -2830,8 +2830,19 @@ int main(int argc, char **argv)
 		       " %d connections instead of %d", nfiles, max_connects, max_connections);
 	}
 
+	/* Get servers from .conf file */
+	num = conf_srv(srvtab, NELEMS(srvtab));
+	if (num == -1) {
+		syslog(LOG_CRIT, "No usable server settings in .conf file");
+		exit(1);
+	}
+
 	/* Chroot if requested. */
 	if (do_chroot) {
+		/* Certificates and host names are out of reach after this */
+		for (int i = 0; i < num; i++)
+			srv_prepare(&srvtab[i]);
+
 		if (chroot(path) < 0) {
 			syslog(LOG_CRIT, "chroot: %s", strerror(errno));
 			exit(1);
@@ -2920,14 +2931,10 @@ int main(int argc, char **argv)
 	num_connects = 0;
 	httpd_conn_count = 0;
 
-	/* Get servers from .conf file */
-	num = conf_srv(srvtab, NELEMS(srvtab));
-	if (num == -1) {
-		syslog(LOG_CRIT, "No usable server settings in .conf file");
-		exit(1);
-	}
-
 	for (int i = 0; i < num; i++) {
+		if (!do_chroot)
+			srv_prepare(&srvtab[i]);
+
 		/* Create the server */
 		server = srv_init(&srvtab[i]);
 

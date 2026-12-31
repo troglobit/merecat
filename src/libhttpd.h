@@ -315,8 +315,9 @@ extern int httpd_root_set(struct httpd *hs, const char *path);
 extern int httpd_location_add(struct httpd *hs, char *pattern, char *path);
 
 /* Enable HTTP reverse proxy -- Note: O(n) lookup per HTTP request */
-extern int httpd_proxy_add(struct httpd *hs, char *pattern, char *vhost, char *backend, char *redirect,
-			   int stream_timeout);
+extern struct http_proxy *httpd_proxy_new(char *pattern, char *vhost, char *backend, char *redirect,
+					  int stream_timeout);
+extern void httpd_proxy_add(struct httpd *hs, struct http_proxy *pr);
 
 /* Match request URL against proxy rules.  Returns matching rule, or NULL. */
 extern struct http_proxy *httpd_proxy_match(struct http_conn *hc);

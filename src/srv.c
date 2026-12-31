@@ -152,42 +152,64 @@ static void lookup_hostname(char *hostname, uint16_t port,
 #endif /* USE_IPV6 */
 }
 
-struct httpd *srv_init(struct srv *srv)
+/*
+** What a server needs from outside its directory: the address of its
+** host, the certificate, and the addresses of its backends.  Call this
+** before any chroot(), after it none of that may be there to read.
+*/
+void srv_prepare(struct srv *srv)
 {
-	struct httpd *hs;
-	sockaddr_t sa4;
-	sockaddr_t sa6;
 	size_t i;
-	void *ctx = NULL;
-	int gotv4, gotv6;
-
-	syslog(LOG_DEBUG, "Initializing server %s: port %d, ssl %s, path %s",
-	       srv->title, srv->port, srv->ssl ? "on" : "off", srv->path ?: path);
 
 	/* Resolve default port */
 	if (!srv->port)
 		srv->port = srv->ssl ? DEFAULT_HTTPS_PORT : DEFAULT_HTTP_PORT;
 
-	/* Look up hostname now, in case we chroot(). */
-	lookup_hostname(srv->host, srv->port, &sa4, sizeof(sa4), &gotv4, &sa6, sizeof(sa6), &gotv6);
-	if (!(gotv4 || gotv6)) {
+	lookup_hostname(srv->host, srv->port, &srv->sa4, sizeof(srv->sa4), &srv->gotv4,
+			&srv->sa6, sizeof(srv->sa6), &srv->gotv6);
+	if (!(srv->gotv4 || srv->gotv6)) {
 		syslog(LOG_ERR, "cannot find any valid address");
 		exit(1);
 	}
 
-	/* Initialize SSL library and load cert files before we chroot */
 	if (srv->ssl) {
-		ctx = httpd_ssl_init(srv->certfile, srv->keyfile, srv->dhfile, srv->ssl_proto, srv->ciphers);
-		if (!ctx) {
+		srv->ctx = httpd_ssl_init(srv->certfile, srv->keyfile, srv->dhfile, srv->ssl_proto, srv->ciphers);
+		if (!srv->ctx) {
 			httpd_ssl_log_errors();
 			exit(1);
 		}
 	}
 
+	for (i = 0; i < NELEMS(srv->proxy); i++) {
+		if (!srv->proxy[i].pattern)
+			continue;
+
+		/* Better to refuse to start than to serve proxied paths
+		** from the local document root, see httpd_proxy_new()
+		*/
+		srv->proxy[i].rule = httpd_proxy_new(srv->proxy[i].pattern, srv->proxy[i].vhost,
+						     srv->proxy[i].backend, srv->proxy[i].redirect,
+						     srv->proxy[i].stream_timeout);
+		if (!srv->proxy[i].rule) {
+			syslog(LOG_ERR, "Invalid proxy-pass \"%s\" in server %s",
+			       srv->proxy[i].pattern, srv->title);
+			exit(1);
+		}
+	}
+}
+
+struct httpd *srv_init(struct srv *srv)
+{
+	struct httpd *hs;
+	size_t i;
+
+	syslog(LOG_DEBUG, "Initializing server %s: port %d, ssl %s, path %s",
+	       srv->title, srv->port, srv->ssl ? "on" : "off", srv->path ?: path);
+
 	/* Initialize the HTTP layer.  Got to do this before giving up root,
 	** so that we can bind to a privileged port.
 	*/
-	hs = httpd_init(hostname, srv->port, ctx, charset, max_age, path,
+	hs = httpd_init(hostname, srv->port, srv->ctx, charset, max_age, path,
 			0, no_symlink_check, do_vhost, do_global_passwd,
 			url_pattern, local_pattern,
 			no_empty_referers, do_list_dotfiles);
@@ -212,22 +234,11 @@ struct httpd *srv_init(struct srv *srv)
 		httpd_location_add(hs, srv->location[i].pattern, srv->location[i].path);
 
 	for (i = 0; i < NELEMS(srv->proxy); i++) {
-		if (!srv->proxy[i].pattern)
-			continue;
-
-		/* Better to refuse to start than to serve proxied paths
-		** from the local document root, see httpd_proxy_add()
-		*/
-		if (httpd_proxy_add(hs, srv->proxy[i].pattern, srv->proxy[i].vhost,
-				    srv->proxy[i].backend, srv->proxy[i].redirect,
-				    srv->proxy[i].stream_timeout)) {
-			syslog(LOG_ERR, "Invalid proxy-pass \"%s\" in server %s",
-			       srv->proxy[i].pattern, srv->title);
-			exit(1);
-		}
+		if (srv->proxy[i].rule)
+			httpd_proxy_add(hs, srv->proxy[i].rule);
 	}
 
-	if (httpd_listen(hs, gotv4 ? &sa4 : NULL, gotv6 ? &sa6 : NULL))
+	if (httpd_listen(hs, srv->gotv4 ? &srv->sa4 : NULL, srv->gotv6 ? &srv->sa6 : NULL))
 		goto err;
 
 	return hs;

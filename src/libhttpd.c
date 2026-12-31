@@ -423,8 +423,9 @@ void httpd_location_free(struct httpd *hs)
 }
 
 /*
-** Initialize HTTP reverse proxy rules.  The backend URL is resolved at
-** startup to avoid blocking DNS lookups during request handling.
+** Make a HTTP reverse proxy rule.  The backend URL is resolved here, at
+** startup, to avoid blocking DNS lookups during request handling, and
+** while the files a lookup needs are there: before any chroot().
 **/
 /* Copy the first n bytes of str into a fresh string ending in '/' */
 static char *slash_prefix(const char *str, size_t n)
@@ -442,8 +443,8 @@ static char *slash_prefix(const char *str, size_t n)
 	return s;
 }
 
-int httpd_proxy_add(struct httpd *hs, char *pattern, char *vhost, char *backend, char *redirect,
-		    int stream_timeout)
+struct http_proxy *httpd_proxy_new(char *pattern, char *vhost, char *backend, char *redirect,
+				   int stream_timeout)
 {
 	struct http_proxy *pr;
 	struct addrinfo hints, *res;
@@ -452,14 +453,14 @@ int httpd_proxy_add(struct httpd *hs, char *pattern, char *vhost, char *backend,
 	char portstr[8];
 	int n;
 
-	if (!hs || !pattern || !backend) {
+	if (!pattern || !backend) {
 		errno = EINVAL;
-		return -1;
+		return NULL;
 	}
 
 	pr = NEW(struct http_proxy, 1);
 	if (!pr)
-		return -1;
+		return NULL;
 
 	pr->pattern  = pattern;
 	pr->backend  = backend;
@@ -585,8 +586,7 @@ int httpd_proxy_add(struct httpd *hs, char *pattern, char *vhost, char *backend,
 		syslog(LOG_ERR, "proxy-pass: cannot resolve backend host '%s'", pr->host);
 	}
 
-	LIST_INSERT(pr, hs->proxy);
-	return 0;
+	return pr;
 err:
 	free(pr->redirect_to);
 	free(pr->redirect_from);
@@ -594,7 +594,12 @@ err:
 	free(pr->vhost);
 	free(pr->host);
 	free(pr);
-	return -1;
+	return NULL;
+}
+
+void httpd_proxy_add(struct httpd *hs, struct http_proxy *pr)
+{
+	LIST_INSERT(pr, hs->proxy);
 }
 
 void httpd_proxy_free(struct httpd *hs)
