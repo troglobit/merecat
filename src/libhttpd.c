@@ -1743,6 +1743,7 @@ static int auth_check2(struct http_conn *hc, char *dir)
 	int fd;
 	FILE *fp;
 	char line[500];
+	char other[500] = "";
 	char *cryp;
 	char *crypt_result;
 
@@ -1805,6 +1806,7 @@ static int auth_check2(struct http_conn *hc, char *dir)
 		if (!cryp || line[0] == '#')
 			continue;
 		*cryp++ = '\0';
+		strlcpy(other, cryp, sizeof(other));
 
 		/* Is this the right user? */
 		if (strcmp(line, authinfo) == 0) {
@@ -1827,8 +1829,12 @@ static int auth_check2(struct http_conn *hc, char *dir)
 		}
 	}
 
-	/* Didn't find that user.  Access denied. */
+	/* Didn't find that user.  Access denied, after as much work as
+	** for a user that is there, so the time it takes says nothing.
+	*/
 	(void)fclose(fp);
+	if (other[0])
+		(void)crypt(authpass, other);
 	send_authenticate(hc, dir);
 
 	return -1;
