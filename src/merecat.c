@@ -702,6 +702,7 @@ static void finish_connection(connecttab *c, struct timeval *tv)
 		proxy_close(c);
 
 		c->conn_state = CNST_FLUSHING;
+		c->next_byte_index = 0;
 		c->active_at = tv->tv_sec;
 		fdwatch_add_fd(c->hc->conn_fd, c, FDW_WRITE);
 		return;
@@ -717,21 +718,22 @@ static void handle_flush(connecttab *c, struct timeval *tv)
 	struct http_conn *hc = c->hc;
 	ssize_t sz;
 
-	sz = httpd_write(hc, hc->response, hc->responselen);
+	/* How far we have come is in next_byte_index, as for a file */
+	sz = httpd_write(hc, &hc->response[c->next_byte_index], hc->responselen - c->next_byte_index);
 	if (sz < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK))
 		return;
 
 	if (sz <= 0) {
 		hc->do_keep_alive = 0;
-		hc->responselen = 0;
 	} else {
 		c->active_at = tv->tv_sec;
-		hc->responselen -= sz;
-		memmove(hc->response, &hc->response[sz], hc->responselen);
+		c->next_byte_index += sz;
+		if ((size_t)c->next_byte_index < hc->responselen)
+			return;
 	}
 
-	if (hc->responselen == 0)
-		clear_connection(c, tv);
+	hc->responselen = 0;
+	clear_connection(c, tv);
 }
 
 

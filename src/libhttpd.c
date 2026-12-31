@@ -4223,29 +4223,26 @@ static int child_ls_read_names(struct http_conn *hc, DIR *dirp, FILE *fp, int on
 /* Forked child process from ls() */
 static int child_ls(struct http_conn *hc, DIR *dirp)
 {
-	FILE *fp;
+	FILE *fp = NULL;
 	long len;
 	char *proto;
-	char *buf;
 	char *url;
 	size_t urlsz;
+	int rc = 1;
 
 	/* The URL is as the client wrote it, the page shows it */
 	urlsz = strlen(hc->encodedurl) * 6 + 9;
 	url = malloc(urlsz);
 	if (!url) {
 		syslog(LOG_ERR, "out of memory listing %s", hc->expnfilename);
-		goto error;
+		goto done;
 	}
 	defang(hc->encodedurl, url, urlsz);
 
 	fp = tempfile();
 	if (!fp) {
 		syslog(LOG_ERR, "tmpfile: %s", strerror(errno));
-error:
-		free(url);
-		httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
-		return 1;
+		goto done;
 	}
 
 	if (hc->ssl)
@@ -4276,8 +4273,6 @@ error:
 		proto, get_hostname(hc), url,
 		httpd_css_default(),
 		proto, get_hostname(hc), url);
-	free(url);
-	url = NULL;
 
 	/* Read in names. */
 	child_ls_read_names(hc, dirp, fp, 1);
@@ -4291,36 +4286,29 @@ error:
 	len = ftell(fp);
 	if (len == -1) {
 		syslog(LOG_ERR, "ftell: %s", strerror(errno));
-		(void)fclose(fp);
-		goto error;
-	}
-
-	buf = malloc((size_t)len);
-	if (!buf) {
-		syslog(LOG_ERR, "Failed allocating %ld bytes in child_ls(): %s", len, strerror(errno));
-		(void)fclose(fp);
-		goto error;
-	}
-
-	rewind(fp);
-	if (fread(buf, (size_t)len, 1, fp) != 1) {
-		syslog(LOG_ERR, "Failed reading dirlisting tempfile: %s", strerror(errno));
-		free(buf);
-		(void)fclose(fp);
-		goto error;
+		goto done;
 	}
 
 	/* The listing goes out with the headers, when the client takes it */
 	send_mime(hc, 200, ok200title, "", "", "text/html; charset=%s", (off_t) - 1, hc->sb.st_mtime);
 	httpd_realloc_str(&hc->response, &hc->maxresponse, hc->responselen + len);
-	memcpy(&hc->response[hc->responselen], buf, len);
+	rewind(fp);
+	if (fread(&hc->response[hc->responselen], (size_t)len, 1, fp) != 1) {
+		syslog(LOG_ERR, "Failed reading dirlisting tempfile: %s", strerror(errno));
+		hc->responselen = 0;
+		goto done;
+	}
 	hc->responselen += len;
 	hc->response[hc->responselen] = '\0';
+	rc = 0;
+done:
+	if (fp)
+		(void)fclose(fp);
+	free(url);
+	if (rc)
+		httpd_send_err(hc, 500, err500title, "", err500form, hc->encodedurl);
 
-	free(buf);
-	(void)fclose(fp);
-
-	return 0;
+	return rc;
 }
 
 static int ls(struct http_conn *hc)
