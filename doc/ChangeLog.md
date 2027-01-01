@@ -4,6 +4,14 @@ Change Log
 All relevant changes are documented in this file.
 
 
+[v3.01][UNRELEASED]
+-------------------
+
+### Changes
+- Security issues can now be reported in private on GitHub, which is
+  the preferred way, see `SECURITY.md`
+
+
 [v3.00][] - 2026-12-31
 ----------------------
 
@@ -378,7 +386,7 @@ The "it works now" release.
 
 Initial release.  Based on [sthttpd][] master, 2015-07-22.
 
-[UNRELEASED]: https://github.com/troglobit/merecat/compare/v2.31...HEAD
+[UNRELEASED]: https://github.com/troglobit/merecat/compare/v3.00...HEAD
 [v3.00]:      https://github.com/troglobit/merecat/compare/v2.31...v3.00
 [v2.31]:      https://github.com/troglobit/merecat/compare/v2.30...v2.31
 [v2.30]:      https://github.com/troglobit/merecat/compare/v2.29...v2.30
